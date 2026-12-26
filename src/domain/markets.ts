@@ -1,0 +1,27 @@
+export type Market = {
+  code: string;
+  name: string;
+  locale: string;
+  currency: string;
+  delivery: string;
+};
+
+export const demoMarket: Market = {
+  code: "ci",
+  name: "Côte d’Ivoire",
+  locale: "fr-CI",
+  currency: "XOF",
+  delivery: "La livraison et le paiement à la réception sont simulés dans cette boutique de démonstration.",
+};
+
+export const upcomingMarkets = [
+  { code: "bf", name: "Burkina Faso" },
+  { code: "tg", name: "Togo" },
+] as const;
+
+export function formatPrice(amount: number, market: Market) {
+  if (market.currency === "XOF") return `${new Intl.NumberFormat(market.locale).format(amount)} FCFA`;
+  const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
+  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0;
+  return formatter.format(amount / 10 ** digits);
+}

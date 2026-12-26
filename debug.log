@@ -1,0 +1,10 @@
+[1226/135202.898:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/135323.171:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/135416.214:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/135441.542:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/135441.747:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:285] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+[1226/141321.853:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/141342.608:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/141343.374:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:285] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+[1226/141355.736:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1
+[1226/141710.866:ERROR:net\base\network_change_notifier_win.cc:200] WSALookupServiceBegin failed with: -1

@@ -1,0 +1,115 @@
+import "server-only";
+import type { AdminField } from "@/admin/form";
+import { campaignSchema, providerKeys } from "@/domain/catalog";
+import { getDb } from "@/data/db";
+
+export const adminSections = {
+  products: "Produits", categories: "Catégories", markets: "Pays", offers: "Offres & tarifs",
+  providers: "Partenaires", campaigns: "Pages de campagne", orders: "Commandes",
+} as const;
+
+export type AdminSection = Exclude<keyof typeof adminSections, "orders">;
+type RecordLink = { value: string; label: string };
+type Editor = { records: RecordLink[]; fields: AdminField[]; missingDependency?: string };
+const option = (value: string, label: string = value) => ({ value, label });
+
+export async function getEditor(section: AdminSection, id: string): Promise<Editor> {
+  const db = getDb();
+  switch (section) {
+    case "products": {
+      const [records, categories] = await Promise.all([
+        db.product.findMany({ orderBy: { name: "asc" } }),
+        db.category.findMany({ orderBy: { name: "asc" } }),
+      ]);
+      const row = records.find(({ slug }) => slug === id);
+      return {
+        records: records.map(({ slug, name }) => option(slug, name)),
+        missingDependency: categories.length ? undefined : "Créez d’abord une catégorie.",
+        fields: [
+          { name: "slug", label: "Slug", value: row?.slug, locked: Boolean(row) },
+          { name: "name", label: "Nom", value: row?.name },
+          { name: "categorySlug", label: "Catégorie", value: row?.categorySlug, options: categories.map(({ slug, name }) => option(slug, name)) },
+          { name: "description", label: "Description", type: "textarea", value: row?.description },
+          { name: "features", label: "Caractéristiques (une par ligne)", type: "textarea", value: row?.features.join("\n"), optional: true },
+          { name: "media", label: "Fichiers dans /images/ (un par ligne)", type: "textarea", value: row?.media.map(({ src }) => src).join("\n"), optional: true },
+          { name: "published", label: "Publié", type: "checkbox", value: row?.published },
+        ],
+      };
+    }
+    case "categories": {
+      const records = await db.category.findMany({ orderBy: { name: "asc" } });
+      const row = records.find(({ slug }) => slug === id);
+      return { records: records.map(({ slug, name }) => option(slug, name)), fields: [
+        { name: "slug", label: "Slug", value: row?.slug, locked: Boolean(row) },
+        { name: "name", label: "Nom", value: row?.name },
+        { name: "image", label: "Chemin de l’image dans /images/", value: row?.image },
+      ] };
+    }
+    case "markets": {
+      const records = await db.market.findMany({ orderBy: { name: "asc" } });
+      const row = records.find(({ code }) => code === id);
+      return { records: records.map(({ code, name }) => option(code, name)), fields: [
+        { name: "code", label: "Code pays (ex. ci)", value: row?.code, locked: Boolean(row) },
+        { name: "name", label: "Nom", value: row?.name },
+        { name: "locale", label: "Paramètre régional (ex. fr-CI)", value: row?.locale },
+        { name: "currency", label: "Devise ISO (ex. XOF)", value: row?.currency },
+        { name: "delivery", label: "Conditions de livraison", type: "textarea", value: row?.delivery },
+        { name: "active", label: "Pays actif", type: "checkbox", value: row?.active },
+      ] };
+    }
+    case "providers": {
+      const records = await db.affiliateProvider.findMany({ orderBy: { key: "asc" } });
+      const row = records.find(({ key }) => key === id);
+      return { records: records.map(({ key, label }) => option(key, label)), fields: [
+        { name: "key", label: "Adaptateur de démonstration", value: row?.key, options: (row ? [row.key] : [...providerKeys]).map((key) => option(key)) },
+        { name: "label", label: "Nom affiché", value: row?.label },
+        { name: "enabled", label: "Partenaire actif", type: "checkbox", value: row?.enabled },
+      ] };
+    }
+    case "offers": {
+      const [records, markets, products, providers] = await Promise.all([
+        db.offer.findMany({ include: { product: true }, orderBy: [{ marketCode: "asc" }, { productSlug: "asc" }] }),
+        db.market.findMany(), db.product.findMany(), db.affiliateProvider.findMany(),
+      ]);
+      const row = records.find((entry) => entry.id === id);
+      return {
+        records: records.map((entry) => option(entry.id, `${entry.product.name} · ${entry.marketCode.toUpperCase()}`)),
+        missingDependency: markets.length && products.length && providers.length ? undefined : "Créez un pays, un produit et un partenaire.",
+        fields: [
+          { name: "marketCode", label: "Pays", value: row?.marketCode, options: markets.filter(({ code }) => !row || code === row.marketCode).map(({ code, name }) => option(code, name)) },
+          { name: "productSlug", label: "Produit", value: row?.productSlug, options: products.filter(({ slug }) => !row || slug === row.productSlug).map(({ slug, name }) => option(slug, name)) },
+          { name: "providerKey", label: "Partenaire", value: row?.providerKey, options: providers.map(({ key, label }) => option(key, label)) },
+          { name: "externalId", label: "Identifiant externe", value: row?.externalId },
+          { name: "price", label: "Prix en unité minimale (ex. franc CFA, centime)", type: "number", value: row?.price },
+          { name: "active", label: "Offre disponible", type: "checkbox", value: row?.active },
+          { name: "popular", label: "Afficher dans les produits populaires", type: "checkbox", value: row?.popular },
+          { name: "isNew", label: "Afficher dans les nouveautés", type: "checkbox", value: row?.isNew },
+        ],
+      };
+    }
+    case "campaigns": {
+      const [records, offers] = await Promise.all([
+        db.landingPage.findMany({ orderBy: { slug: "asc" } }),
+        db.offer.findMany({ include: { product: true }, orderBy: { productSlug: "asc" } }),
+      ]);
+      const row = records.find((entry) => entry.id === id);
+      const config = campaignSchema.safeParse(row?.config).data;
+      return {
+        records: records.map((entry) => option(entry.id, `${entry.slug} · ${entry.marketCode.toUpperCase()}`)),
+        missingDependency: offers.length ? undefined : "Créez d’abord une offre.",
+        fields: [
+          { name: "offerId", label: "Offre", value: row?.offerId, options: offers.filter(({ id }) => !row || id === row.offerId).map(({ id, product, marketCode }) => option(id, `${product.name} · ${marketCode.toUpperCase()}`)) },
+          { name: "slug", label: "Slug de campagne", value: row?.slug },
+          { name: "layout", label: "Mise en page", value: config?.layout, options: [option("EDITORIAL", "Éditoriale"), option("FEATURE", "Produit")] },
+          { name: "title", label: "Titre", value: config?.title },
+          { name: "intro", label: "Texte d’introduction", value: config?.intro, type: "textarea" },
+          { name: "actionLabel", label: "Texte du bouton", value: config?.actionLabel },
+          { name: "font", label: "Police", value: config?.font, options: [option("SANS", "Inter"), option("SERIF", "Georgia")] },
+          { name: "background", label: "Fond", type: "color", value: config?.background ?? "#efe3d3" },
+          { name: "foreground", label: "Texte", type: "color", value: config?.foreground ?? "#392a21" },
+          { name: "published", label: "Publiée", type: "checkbox", value: row?.published },
+        ],
+      };
+    }
+  }
+}
