@@ -2,6 +2,8 @@
 .next
 .npm-cache
 .runtime
+.wrangler
+.dev.vars*
 .env*
 node_modules
 playwright-report

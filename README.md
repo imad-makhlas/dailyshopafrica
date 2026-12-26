@@ -32,11 +32,30 @@ docker compose --profile app up -d --build --wait
 
 The `mongo-init` service prepares and seeds the local database before the app starts. Use `DAILYSHOP_PORT` in `.env` to change the published storefront port.
 
+## Deploy to Cloudflare
+
+The `dailyshopafrica` Worker forwards requests to the app's Linux Node.js container. This keeps the native Prisma MongoDB engine inside the Docker image. Cloudflare Containers requires a Workers Paid plan.
+
+In Workers & Pages, open `dailyshopafrica` and configure these options under **Settings → Build**.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | Repository root |
+| Build command | Leave empty. The Dockerfile runs `npm run build`. |
+| Deploy command | `npm run deploy:cloudflare` |
+
+The existing `npx wrangler deploy` command also works once the repository contains `wrangler.jsonc`. Workers Builds can build the Dockerfile and publish the image. For a local deploy or preview, use Node.js 22.19 or newer and a running Docker engine. [Cloudflare deployment guide](https://developers.cloudflare.com/containers/guides/deploy/)
+
+The Worker serves the demo catalog until a `DATABASE_URL` runtime secret is configured. For MongoDB, provision a reachable replica set, apply the schema and add the catalog before enabling it. Add the connection URI under **Settings → Variables and Secrets**. Set the optional `ADMIN_USERNAME` and `ADMIN_PASSWORD` there to enable the back office. Set `CATALOG_SOURCE=demo` when you want to preview with sample data while the database secret is present. The container reads updated secrets at its next start.
+
+Use `npm run deploy:cloudflare -- --dry-run` to check the Worker bundle and build the image without publishing. Use `npm run preview:cloudflare` to run both locally. On Windows, run the Cloudflare preview from WSL. Put local test values in the ignored `.dev.vars` file.
+
 ## Checks
 
 ```sh
 npm run lint
 npm run typecheck
+npm run typecheck:cloudflare
 npm run build
 npx playwright install chromium
 npm test

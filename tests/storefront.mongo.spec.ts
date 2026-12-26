@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
-test("MongoDB powers catalog search, authorized edits and simulated checkout", async ({ page, playwright, baseURL }) => {
-  const anonymous = await playwright.request.newContext({ baseURL });
-  try {
-    expect((await anonymous.get("/admin")).status()).toBe(401);
-    expect((await anonymous.get("/tg/products")).status()).toBe(404);
-  } finally {
-    await anonymous.dispose();
-  }
+test("MongoDB powers catalog search, authorized edits and simulated checkout", async ({ page, baseURL }) => {
+  const anonymousAdmin = await fetch(new URL("/admin", baseURL));
+  expect(anonymousAdmin.status).toBe(401);
+  expect(anonymousAdmin.headers.get("www-authenticate")).toContain("Basic");
+  expect((await fetch(new URL("/tg/products", baseURL))).status).toBe(404);
 
   await page.goto("/ci/products?q=savon+ambre");
   await expect(page.getByText("1 produit", { exact: true })).toBeVisible();

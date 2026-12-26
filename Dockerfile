@@ -7,7 +7,9 @@ RUN apt-get update \
 FROM base AS build
 COPY package.json package-lock.json ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
-RUN npm ci
+RUN --mount=type=cache,id=dailyshop-npm,target=/root/.npm \
+    --mount=type=cache,id=dailyshop-prisma,target=/root/.cache/prisma \
+    npm ci --prefer-offline
 COPY . .
 RUN npm run build
 
