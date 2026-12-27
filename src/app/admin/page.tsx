@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Globe2, Handshake, Layers3, LogOut, Megaphone, Package, Plus, ReceiptText, ShoppingBag, Tags } from "lucide-react";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { backOfficeEnabled, hasAdminSession } from "@/admin/access";
 import { AdminSignIn } from "@/admin/sign-in";
 import { signOutAdmin } from "@/admin/session-actions";
@@ -41,6 +42,7 @@ async function RecentOrders() {
 }
 
 export default async function Admin({ searchParams }: PageProps<"/admin">) {
+  await connection();
   if (!backOfficeEnabled()) notFound();
   if (!(await hasAdminSession())) return <AdminSignIn />;
   const query = await searchParams;
