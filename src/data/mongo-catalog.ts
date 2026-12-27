@@ -1,5 +1,5 @@
 import "server-only";
-import type { Document } from "mongodb";
+import { MongoServerSelectionError, type Document } from "mongodb";
 import { catalogPageSize, normalizeSearch, searchTerms, sortCategories, type CatalogFilters, type Category, type Listing, type Product, type ProviderKey } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
 import { getMongoDb } from "./mongo";
@@ -67,7 +67,25 @@ function offers() {
 
 export async function readMarkets(): Promise<Market[]> {
   const rows = await getMongoDb().collection<Omit<Market, "code"> & { _id: string; active: boolean }>("Market")
-    .find({ active: true }).sort({ name: 1 }).toArray();
+    .find({ active: true }).sort({ name: 1 }).toArray().catch((error: unknown) => {
+      if (error instanceof MongoServerSelectionError) {
+        const servers = [...(error.reason?.servers.values() ?? [])];
+        console.error("dailyshop.mongodb.selection", {
+          topology: error.reason?.type,
+          servers: servers.map(({ type, error: serverError }) => {
+            const cause = serverError?.cause;
+            const code = cause instanceof Error && "code" in cause ? cause.code : undefined;
+            return {
+              type,
+              error: serverError?.constructor.name,
+              cause: cause instanceof Error ? cause.constructor.name : undefined,
+              code: typeof code === "number" || (typeof code === "string" && /^[A-Z_]{1,50}$/.test(code)) ? code : undefined,
+            };
+          }),
+        });
+      }
+      throw error;
+    });
   return rows.map(({ _id, name, locale, currency, delivery }) => ({ code: _id, name, locale, currency, delivery }));
 }
 
