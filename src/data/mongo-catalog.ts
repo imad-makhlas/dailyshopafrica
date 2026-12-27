@@ -75,11 +75,20 @@ export async function readMarkets(): Promise<Market[]> {
           servers: servers.map(({ type, error: serverError }) => {
             const cause = serverError?.cause;
             const code = cause instanceof Error && "code" in cause ? cause.code : undefined;
+            const detail = cause instanceof Error ? cause.message : "";
+            const signals = [
+              [/certificate|handshake|\b(?:tls|ssl)\b/i, "tls"],
+              [/could not resolve|lookup|\bdns\b|enotfound/i, "dns"],
+              [/time.?out|timed out/i, "timeout"],
+              [/refused|reset|closed|disconnected/i, "socket"],
+              [/blocked|forbidden|not allowed|denied/i, "blocked"],
+            ] as const;
             return {
               type,
               error: serverError?.constructor.name,
               cause: cause instanceof Error ? cause.constructor.name : undefined,
               code: typeof code === "number" || (typeof code === "string" && /^[A-Z_]{1,50}$/.test(code)) ? code : undefined,
+              signals: signals.filter(([pattern]) => pattern.test(detail)).map(([, label]) => label),
             };
           }),
         });

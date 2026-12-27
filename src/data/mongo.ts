@@ -17,6 +17,8 @@ export function getMongoDb() {
       serverSelectionTimeoutMS: 8000,
       maxPoolSize: 2,
       serverMonitoringMode: "poll",
+      autoSelectFamily: false,
+      family: 4,
     });
     return scope.client.db();
   }
