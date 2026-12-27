@@ -3,13 +3,15 @@ import { createConnection } from "node:net";
 import { connect } from "node:tls";
 import { hasAdminSession } from "@/admin/access";
 import { getMongoDb } from "@/data/mongo";
+import { mongoRequest } from "@/data/mongo-request";
 
 const responseHeaders = { "Cache-Control": "private, no-store" };
 const atlasDomain = /(?:^|\.)mongodb\.net$/i;
 const socketTimeoutMs = 4000;
 
 const connectionSignals = [
-  [/proxy request failed|cannot connect to the specified address|blocked|forbidden/i, "address-rejected"],
+  [/proxy request failed|cannot connect to the specified address/i, "socket-proxy-rejected"],
+  [/blocked|forbidden/i, "address-rejected"],
   [/certificate|self.signed|hostname mismatch/i, "certificate"],
   [/handshake|\b(?:tls|ssl)\b/i, "tls"],
   [/could not resolve|lookup|\bdns\b|enotfound/i, "dns"],
@@ -76,10 +78,13 @@ export async function GET() {
   const member = records.find(({ name, port }) => atlasDomain.test(name) && port === 27017);
   if (!member) return Response.json({ dns: { ok: false, status: "no-atlas-member" } }, { headers: responseHeaders });
 
-  const [tcp, tls] = await Promise.all([
+  const native = mongoRequest.getStore()?.probeNativeTls;
+  const [tcp, tls, nativeTls, upgradedTls] = await Promise.all([
     probe(() => connectToMember(member.name, member.port, false)),
     probe(() => connectToMember(member.name, member.port, true)),
+    native && probe(() => native(member.name, member.port, false)),
+    native && probe(() => native(member.name, member.port, true)),
   ]);
   const mongo = await probe(() => getMongoDb().collection("Market").findOne({}, { projection: { _id: 1 }, maxTimeMS: 4000 }));
-  return Response.json({ dns: { ok: true, members: records.length }, tcp, tls, mongo }, { headers: responseHeaders });
+  return Response.json({ dns: { ok: true, members: records.length }, tcp, tls, nativeTls, upgradedTls, mongo }, { headers: responseHeaders });
 }

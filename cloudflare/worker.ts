@@ -1,12 +1,33 @@
 import type { ExecutionContext } from "@cloudflare/workers-types";
-import type { MongoClient } from "mongodb";
+import { connect } from "cloudflare:sockets";
 // @ts-expect-error OpenNext generates this module during build.
 import next from "../.open-next/worker.js";
-import { mongoRequest } from "../src/data/mongo-request";
+import { mongoRequest, type MongoRequest } from "../src/data/mongo-request";
+
+async function probeNativeTls(hostname: string, port: number, upgrade: boolean) {
+  let socket = connect({ hostname, port }, { secureTransport: upgrade ? "starttls" : "on", allowHalfOpen: false });
+  void socket.closed.catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Connection timeout")), 4000);
+  });
+
+  try {
+    await Promise.race([socket.opened, deadline]);
+    if (upgrade) {
+      socket = socket.startTls();
+      void socket.closed.catch(() => undefined);
+      await Promise.race([socket.opened, deadline]);
+    }
+  } finally {
+    clearTimeout(timer);
+    void socket.close().catch(() => undefined);
+  }
+}
 
 const worker = {
   fetch(request: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
-    const scope: { client?: MongoClient } = {};
+    const scope: MongoRequest = { probeNativeTls };
     const close = async () => scope.client?.close();
     return mongoRequest.run(scope, async () => {
       try {
