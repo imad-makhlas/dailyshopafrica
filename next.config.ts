@@ -4,6 +4,7 @@ const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   images: { unoptimized: true },
+  experimental: { serverActions: { bodySizeLimit: "9mb" } },
   async headers() {
     return [{
       source: "/:path*",

@@ -7,7 +7,7 @@ Boutique en français pour la Côte d’Ivoire, construite avec Next.js App Rout
 - **Next.js** sert la boutique, le tunnel de commande et le back-office `/admin`.
 - **MongoDB Atlas** stocke les produits, catégories, offres par pays, campagnes et commandes. L’application utilise le driver Node.js de MongoDB.
 - **Cloudflare Workers** est la cible de déploiement de l’application. En local, Next.js s’exécute avec Node.js.
-- **Cloudflare R2** est prévu pour les images produit importées depuis le back-office. Les images de démonstration sont actuellement dans `public/images`.
+- **Cloudflare R2** stocke les photos produit importées depuis le back-office. MongoDB garde leurs chemins et l’ordre d’affichage. Les images de démonstration se trouvent dans `public/images`.
 
 ## Démarrer en local
 
@@ -39,7 +39,9 @@ npm run preview:cloudflare
 
 Ouvrir [la prévisualisation locale](http://localhost:8787/ci). Wrangler charge les variables locales depuis `.env` ou `.dev.vars`. Utiliser la configuration Atlas locale décrite plus haut pour tester le catalogue MongoDB. Sous Windows, OpenNext recommande WSL.
 
-Le Worker distant sert encore Hello World. Avant de publier l’application, vérifier les secrets de production et l’accès réseau d’Atlas depuis Cloudflare. Le raccordement de R2 et l’import d’images depuis l’administration restent à intégrer.
+Pour tester l’import depuis l’admin, utiliser la prévisualisation et une base Atlas de test. Dans **Catégories**, le bouton **Importer une image** sélectionne une photo depuis l’ordinateur. Dans **Produits**, **Ajouter des photos** permet de choisir plusieurs fichiers et de définir la photo principale. Les photos restent dans le bucket R2 émulé par Wrangler.
+
+Le Worker en ligne utilise la liaison `PRODUCT_IMAGES` déclarée dans `wrangler.jsonc`. Elle pointe vers le bucket privé `dailyshopafrica-product-images`, que le Worker utilise pour enregistrer et servir les photos. Avant de publier l’application, transférer les photos déjà importées en local qui sont référencées par le catalogue et vérifier les secrets de production et l’accès réseau d’Atlas depuis Cloudflare.
 
 ## Vérifications
 

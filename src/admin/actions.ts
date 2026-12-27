@@ -6,15 +6,16 @@ import { z } from "zod";
 import { hasAdminSession } from "@/admin/access";
 import { adminCatalog } from "@/admin/catalog-db";
 import { usesMongo } from "@/data/mongo";
+import { saveCatalogMedia } from "@/data/product-photos";
 import { campaignSchema, normalizeSearch, providerKeys } from "@/domain/catalog";
+import { isProductVideo } from "@/domain/product-photos";
 
 const slug = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
 const marketCode = z.string().trim().regex(/^[a-z]{2}$/);
 const short = z.string().trim().min(1).max(120);
-const localMedia = z.string().trim().regex(/^\/images\/[a-z0-9_-]+\.(webp|avif|png|jpe?g|mp4|webm)$/i);
 const checked = z.preprocess((value) => value === "on", z.boolean());
 const fields = z.discriminatedUnion("section", [
-  z.object({ section: z.literal("categories"), slug, name: short, image: localMedia.refine((path) => !/\.(mp4|webm)$/i.test(path)) }),
+  z.object({ section: z.literal("categories"), slug, name: short, image: z.string().trim().max(120) }),
   z.object({ section: z.literal("markets"), code: marketCode, name: short, locale: z.string().regex(/^[a-z]{2}-[A-Z]{2}$/),
     currency: z.string().regex(/^[A-Z]{3}$/), delivery: z.string().trim().min(1).max(1000), active: checked }),
   z.object({ section: z.literal("providers"), key: z.enum(providerKeys), label: short, enabled: checked }),
@@ -25,19 +26,26 @@ const fields = z.discriminatedUnion("section", [
   z.object({ section: z.literal("campaigns"), offerId: short, slug, published: checked }).extend(campaignSchema.shape),
 ]);
 
-export type AdminState = { message?: string; success?: boolean };
+export type AdminState = { message?: string; success?: boolean; media?: string[] };
 
 export async function saveAdminRecord(_state: AdminState, formData: FormData): Promise<AdminState> {
   if (!usesMongo() || !(await hasAdminSession())) return { message: "Accès indisponible." };
   const data = fields.safeParse(Object.fromEntries(formData));
   if (!data.success) return { message: "Vérifiez les champs et leurs formats." };
   const db = adminCatalog();
+  let savedMedia: string[] | undefined;
 
   try {
     switch (data.data.section) {
       case "categories": {
         const { slug, name, image } = data.data;
-        await db.categories.updateOne({ _id: slug }, { $set: { name, image } }, { upsert: true });
+        if (!image || /[\r\n]/.test(image) || isProductVideo(image)) {
+          return { message: "Choisissez une image pour la catégorie." };
+        }
+        const result = await saveCatalogMedia(image, formData);
+        if ("message" in result) return result;
+        await db.categories.updateOne({ _id: slug }, { $set: { name, image: result.paths[0] } }, { upsert: true });
+        savedMedia = result.paths;
         break;
       }
       case "markets": {
@@ -57,10 +65,10 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         const { slug, name, description, categorySlug, published, media, features } = data.data;
         const category = await db.categories.findOne({ _id: categorySlug });
         if (!category) return { message: "La catégorie sélectionnée est introuvable." };
-        const validMedia = z.array(localMedia).max(8).safeParse(media.split(/\r?\n/).map((path) => path.trim()).filter(Boolean));
-        if (!validMedia.success) return { message: "Utilisez jusqu’à huit fichiers dans /images/." };
-        const items = validMedia.data.map((src) => ({
-          src, alt: name, kind: /\.(mp4|webm)$/i.test(src) ? "VIDEO" as const : "IMAGE" as const,
+        const result = await saveCatalogMedia(media, formData);
+        if ("message" in result) return result;
+        const items = result.paths.map((src) => ({
+          src, alt: name, kind: isProductVideo(src) ? "VIDEO" as const : "IMAGE" as const,
         }));
         const product = {
           name, description, categorySlug, published, media: items,
@@ -68,6 +76,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
           features: features.split(/\r?\n/).map((feature) => feature.trim()).filter(Boolean),
         };
         await db.products.updateOne({ _id: slug }, { $set: product }, { upsert: true });
+        savedMedia = result.paths;
         break;
       }
       case "offers": {
@@ -112,5 +121,5 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   }
   revalidatePath("/admin");
   revalidatePath("/[country]", "layout");
-  return { message: "Modifications enregistrées.", success: true };
+  return { message: "Modifications enregistrées.", success: true, media: savedMedia };
 }

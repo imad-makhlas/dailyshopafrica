@@ -38,7 +38,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
           { name: "categorySlug", label: "Catégorie", value: row?.categorySlug, options: categories.map(({ slug, name }) => option(slug, name)) },
           { name: "description", label: "Description", type: "textarea", value: row?.description },
           { name: "features", label: "Caractéristiques (une par ligne)", type: "textarea", value: row?.features.join("\n"), optional: true },
-          { name: "media", label: "Fichiers dans /images/ (un par ligne)", type: "textarea", value: row?.media.map(({ src }) => src).join("\n"), optional: true },
+          { name: "media", label: "Photos du produit", type: "media", value: row?.media.map(({ src }) => src).join("\n"), optional: true },
           { name: "published", label: "Publié", type: "checkbox", value: row?.published },
         ],
       };
@@ -49,7 +49,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       return { records: records.map(({ slug, name }) => option(slug, name)), fields: [
         { name: "slug", label: "Slug", value: row?.slug, locked: Boolean(row) },
         { name: "name", label: "Nom", value: row?.name },
-        { name: "image", label: "Chemin de l’image dans /images/", value: row?.image },
+        { name: "image", label: "Image de la catégorie", type: "media", value: row?.image, singlePhoto: true },
       ] };
     }
     case "markets": {

@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "build:cloudflare": "opennextjs-cloudflare build && node scripts/cloudflare-build-env.mjs",
-    "preview:cloudflare": "wrangler dev --local",
+    "preview:cloudflare": "wrangler dev --local --env local",
     "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",

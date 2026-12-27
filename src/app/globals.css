@@ -275,12 +275,38 @@ button:disabled { cursor: wait; opacity: .65; }
   .campaign-editorial .detail-image { border-radius: 65px 65px 4px 4px; }
 }
 
-.admin-signin { display: grid; place-items: center; min-height: 100svh; padding: 24px; background: #f7f7f4; }
-.admin-signin-card { width: min(100%, 420px); padding: clamp(22px, 6vw, 36px); border: 1px solid var(--line); border-radius: 10px; background: white; }
-.admin-signin-brand { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 13px; font-weight: 650; }
-.admin-signin-card h1 { margin: 12px 0 23px; font-size: clamp(25px, 5vw, 31px); font-weight: 650; letter-spacing: -.045em; line-height: 1.13; }
-.admin-signin-form { display: grid; gap: 14px; }
-.admin-signin-form .button { margin-top: 4px; }
+.admin-signin {
+  display: grid; place-items: center; min-height: 100svh; padding: 24px 16px;
+  background: radial-gradient(ellipse at 50% 4%, #eaf0e9, transparent 65%), #f7f7f4;
+}
+.admin-signin-card {
+  width: min(100%, 440px); padding: clamp(24px, 7vw, 39px);
+  border: 1px solid #e0e7e0; border-radius: 17px; background: #fff;
+  box-shadow: 0 2px 4px #182a2005, 0 16px 42px #243a2910;
+}
+.admin-signin-header { margin-bottom: 27px; }
+.admin-signin-brand { display: flex; align-items: center; gap: 11px; color: #174633; font-size: 14px; font-weight: 680; }
+.admin-signin-mark { display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid #dfeae1; border-radius: 10px; background: #eff5ef; }
+.admin-signin-card h1 { margin-top: 16px; max-width: 13ch; font-size: clamp(27px, 6vw, 35px); font-weight: 680; letter-spacing: -.055em; line-height: 1.08; }
+.admin-signin-form { display: grid; gap: 17px; }
+.admin-signin-field { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.admin-signin-control {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding-inline: 12px 4px;
+  border: 1px solid #d7dfd8; border-radius: 8px; color: #64736a; background: #fcfdfb;
+  transition: border-color 140ms, box-shadow 140ms;
+}
+.admin-signin-control:focus-within { border-color: #507a60; box-shadow: 0 0 0 3px #e3efe6; }
+.admin-signin-control > svg { flex: none; }
+.admin-signin-control input { flex: 1; width: 0; min-width: 0; align-self: stretch; padding: 8px 3px 8px 0; outline: none; color: var(--ink); font-size: 16px; font-weight: 450; }
+.admin-signin-reveal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 5px; }
+.admin-signin-reveal:hover { background: #edf3ed; color: #174633; }
+.admin-signin-form .form-error { margin: 0; padding: 9px 11px; border-radius: 6px; background: #fdf0ee; }
+.admin-signin-form .button { position: relative; margin-top: 3px; border-radius: 8px; }
+.admin-signin-form .button > svg { position: absolute; right: 15px; }
+.admin-signin-footer { margin-top: 23px; padding-top: 17px; border-top: 1px solid #eaf0eb; }
+.admin-signin-footer a { display: inline-flex; align-items: center; gap: 7px; color: #52665a; font-size: 13px; font-weight: 550; }
+.admin-signin-footer a:hover { color: #174633; text-decoration: underline; }
+.admin-signin :is(a, button):focus-visible { outline: 2px solid #507a60; outline-offset: 2px; }
 .admin-shell { min-height: 100svh; display: grid; grid-template-columns: 234px minmax(0, 1fr); background: #f6f7f5; color: #17231c; }
 .admin-sidebar { display: flex; flex-direction: column; gap: 23px; padding: 23px 15px 19px; background: #14251e; color: #edf3ef; }
 .admin-brand { display: flex; align-items: center; gap: 10px; width: fit-content; padding-inline: 7px; font-size: 16px; font-weight: 650; letter-spacing: -.025em; }
@@ -324,6 +350,21 @@ button:disabled { cursor: wait; opacity: .65; }
 .admin-form .field { min-width: 0; }
 .admin-form input[readonly] { background: #f5f7f5; color: #56665c; }
 .admin-field-wide, .admin-form-footer { grid-column: 1 / -1; }
+.admin-photos { box-sizing: border-box; min-width: 0; border: 1px solid #e1e8e2; border-radius: 8px; padding: 12px; }
+.admin-photos legend { padding: 0 5px; font-size: 14px; font-weight: 650; }
+.admin-photos > p { margin-bottom: 10px; color: #56665c; font-size: 13px; }
+.admin-photos > p.form-error { margin-top: 7px; color: #a22826; }
+.photo-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px; border: 1px dashed #8aaa98; border-radius: 7px; background: #f2f8f4; color: #174633; font-size: 13px; font-weight: 650; }
+.photo-add:hover:enabled { background: #e2f0e7; }
+.photo-add:disabled { opacity: .55; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 9px; margin-top: 12px; }
+.photo-card { min-width: 0; overflow: hidden; border: 1px solid #e1e8e2; border-radius: 7px; }
+.photo-thumbnail { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: #f0f4f0; }
+.photo-thumbnail img { object-fit: cover; }
+.photo-primary { position: absolute; top: 6px; left: 6px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; padding: 3px 6px; background: #174633; color: white; font-size: 11px; }
+.photo-controls { display: flex; justify-content: flex-end; gap: 3px; padding: 4px; }
+.photo-controls button { min-height: 30px; padding: 2px 5px; border-radius: 4px; color: #174633; font-size: 12px; }
+.photo-controls button:hover { background: #edf5ef; }
 .admin-checkbox { display: flex; align-items: center; gap: 8px; border: 1px solid #e1e8e2; border-radius: 7px; padding: 8px 10px; font-size: 13px; }
 .admin-checkbox input { accent-color: #174633; }
 .admin-form-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 13px; border-top: 1px solid #edf0ed; }

@@ -21,7 +21,7 @@ test("MongoDB powers catalog search, authorized edits and simulated checkout", a
     try {
       await page.goto("/admin");
       await page.getByLabel("Identifiant").fill(process.env.ADMIN_USERNAME!);
-      await page.getByLabel("Mot de passe").fill(process.env.ADMIN_PASSWORD!);
+      await page.getByLabel("Mot de passe", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
       await page.getByRole("button", { name: "Se connecter" }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
       await page.goto(`/admin?section=offers&id=${offer._id}`);
