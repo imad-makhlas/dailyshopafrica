@@ -12,7 +12,7 @@ export default defineConfig({
   ...storefrontConfig,
   testIgnore: [],
   testMatch: "**/*.mongo.spec.ts",
-  use: { ...storefrontConfig.use, baseURL: "http://127.0.0.1:3101", httpCredentials: { username, password } },
+  use: { ...storefrontConfig.use, baseURL: "http://127.0.0.1:3101" },
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3101",
     url: "http://127.0.0.1:3101/ci",

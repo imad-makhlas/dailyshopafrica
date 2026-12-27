@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { StoreFooter, StoreHeader } from "@/components/storefront/chrome";
-import { usesMongo } from "@/data/db";
+import { usesMongo } from "@/data/mongo";
 import { getMarketCategories, getMarkets, requireMarket } from "@/data/storefront";
 
 export default async function MarketLayout({ children, params }: LayoutProps<"/[country]">) {

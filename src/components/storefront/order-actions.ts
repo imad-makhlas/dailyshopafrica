@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getDb, usesMongo } from "@/data/db";
+import { usesMongo } from "@/data/mongo";
+import { saveMockOrder } from "@/data/mongo-orders";
 import { getListing, requireMarket } from "@/data/storefront";
 import { checkoutSchema, readAttribution, type OrderFormState } from "@/domain/order";
 import { simulateConversion } from "@/integrations/affiliate";
@@ -21,14 +22,11 @@ export async function submitOrder(code: string, slug: string, _state: OrderFormS
   });
 
   if (usesMongo()) {
-    const order = await getDb().order.upsert({
-      where: { reference }, update: {},
-      create: {
-        reference, quantity, status: conversion.status, offerId: listing.offer.id, unitPrice: listing.price,
-        currency: market.currency, ...(Object.keys(attribution).length ? { attribution } : {}),
-      },
+    const order = await saveMockOrder(reference, {
+      quantity, status: conversion.status, offerId: listing.offer.id, unitPrice: listing.price,
+      currency: market.currency, ...(Object.keys(attribution).length ? { attribution } : {}),
     });
-    if (order.offerId !== listing.offer.id) return { message: "Actualisez la page et essayez de nouveau." };
+    if (order?.offerId !== listing.offer.id) return { message: "Actualisez la page et essayez de nouveau." };
   }
   redirect(`/${code}/confirmation?ref=${reference}`);
 }

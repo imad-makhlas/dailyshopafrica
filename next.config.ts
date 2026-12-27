@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  images: { formats: ["image/webp"] },
+  images: { unoptimized: true },
   async headers() {
     return [{
       source: "/:path*",

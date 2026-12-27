@@ -1,77 +1,65 @@
 # DailyShop Africa
 
-French-language demonstration storefront for Côte d’Ivoire, built with Next.js App Router, strict TypeScript, Tailwind CSS, Zod, Prisma and MongoDB. The intended domain is `dailyshopafrica.store`.
+Boutique en français pour la Côte d’Ivoire, construite avec Next.js App Router et TypeScript. Le domaine prévu est `dailyshopafrica.store`.
 
-## Run the storefront
+## Architecture
 
-Use Node.js 22.12 or newer.
+- **Next.js** sert la boutique, le tunnel de commande et le back-office `/admin`.
+- **MongoDB Atlas** stocke les produits, catégories, offres par pays, campagnes et commandes. L’application utilise le driver Node.js de MongoDB.
+- **Cloudflare Workers** est la cible de déploiement de l’application. En local, Next.js s’exécute avec Node.js.
+- **Cloudflare R2** est prévu pour les images produit importées depuis le back-office. Les images de démonstration sont actuellement dans `public/images`.
+
+## Démarrer en local
+
+Utiliser Node.js 22.19 ou une version plus récente.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the Côte d’Ivoire storefront](http://localhost:3000/ci). With no environment file, the app uses an in-memory catalog of eight sample products. Both checkout and the two sample campaign pages simulate orders.
+Ouvrir [la boutique](http://localhost:3000/ci). Sans fichier `.env`, le catalogue affiche huit produits de démonstration.
 
-## Run with MongoDB
+## Relier MongoDB Atlas
 
-The Compose stack runs a local single-member replica set for development. MongoDB Atlas or another authenticated replica set can be used by supplying its connection URI in `DATABASE_URL`. Prisma uses the replica set for transactions on nested writes. [Prisma MongoDB connector](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb)
+1. Copier `.env.example` vers `.env` à la racine. Renseigner `DATABASE_URL` avec l’URI Atlas et le nom de la base, puis mettre `CATALOG_SOURCE=mongodb`. Garder `.env` hors de Git.
+2. Exécuter `npm run db:push` pour créer les index. Pour ajouter le catalogue de démonstration, exécuter `npm run db:seed`. Le seed conserve les fiches déjà présentes.
+3. Renseigner `ADMIN_USERNAME` et `ADMIN_PASSWORD` dans `.env`, avec un mot de passe d’au moins 24 caractères. Redémarrer Next.js et ouvrir [le back-office](http://localhost:3000/admin).
 
-1. Copy `.env.example` to `.env` and set `CATALOG_SOURCE=mongodb`.
-2. For a local database run `docker compose up -d --wait`. With Atlas, replace the example URI with the Atlas connection string including a database name.
-3. Run `npm run db:push` to apply the MongoDB schema and indexes, then `npm run db:seed` to add the demo catalog. Re-running the seed preserves existing catalog edits.
-4. Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`. The password must be at least 24 characters. Restart the app, then open [the back office](http://localhost:3000/admin).
+Dans le back-office, créer une catégorie puis un produit et son offre pour le pays visé. Une offre active associée à un produit publié permet de l’afficher dans la boutique. Les commandes et les intégrations partenaires sont simulées.
 
-The back office uses HTTP Basic credentials and must be served over HTTPS outside loopback. It supports editing products, categories, markets, providers, pricing, availability, campaigns and viewing the latest 50 mock orders. Product media paths refer to files in `public/images`. The local Compose database is intended for development.
+## Préparer le Worker Cloudflare
 
-To run the storefront and database together with Docker:
+OpenNext adapte le build Next.js pour le Worker `dailyshopafrica`. Les images WebP de démonstration sont servies comme fichiers statiques par le Worker.
 
 ```sh
-docker compose --profile app up -d --build --wait
+npm run build:cloudflare
+npm run preview:cloudflare
 ```
 
-The `mongo-init` service prepares and seeds the local database before the app starts. Use `DAILYSHOP_PORT` in `.env` to change the published storefront port.
+Ouvrir [la prévisualisation locale](http://localhost:8787/ci). Wrangler charge les variables locales depuis `.env` ou `.dev.vars`. Utiliser la configuration Atlas locale décrite plus haut pour tester le catalogue MongoDB. Sous Windows, OpenNext recommande WSL.
 
-## Deploy to Cloudflare
+Le Worker distant sert encore Hello World. Avant de publier l’application, vérifier les secrets de production et l’accès réseau d’Atlas depuis Cloudflare. Le raccordement de R2 et l’import d’images depuis l’administration restent à intégrer.
 
-The `dailyshopafrica` Worker forwards requests to the app's Linux Node.js container. This keeps the native Prisma MongoDB engine inside the Docker image. Cloudflare Containers requires a Workers Paid plan.
-
-In Workers & Pages, open `dailyshopafrica` and configure these options under **Settings → Build**.
-
-| Setting | Value |
-| --- | --- |
-| Root directory | Repository root |
-| Build command | Leave empty. The Dockerfile runs `npm run build`. |
-| Deploy command | `npm run deploy:cloudflare` |
-
-The existing `npx wrangler deploy` command also works once the repository contains `wrangler.jsonc`. Workers Builds can build the Dockerfile and publish the image. For a local deploy or preview, use Node.js 22.19 or newer and a running Docker engine. [Cloudflare deployment guide](https://developers.cloudflare.com/containers/guides/deploy/)
-
-The Worker serves the demo catalog until a `DATABASE_URL` runtime secret is configured. For MongoDB, provision a reachable replica set, apply the schema and add the catalog before enabling it. Add the connection URI under **Settings → Variables and Secrets**. Set the optional `ADMIN_USERNAME` and `ADMIN_PASSWORD` there to enable the back office. Set `CATALOG_SOURCE=demo` when you want to preview with sample data while the database secret is present. The container reads updated secrets at its next start.
-
-Use `npm run deploy:cloudflare -- --dry-run` to check the Worker bundle and build the image without publishing. Use `npm run preview:cloudflare` to run both locally. On Windows, run the Cloudflare preview from WSL. Put local test values in the ignored `.dev.vars` file.
-
-## Checks
+## Vérifications
 
 ```sh
 npm run lint
 npm run typecheck
-npm run typecheck:cloudflare
 npm run build
 npx playwright install chromium
 npm test
 ```
 
-Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an existing Chromium binary. Playwright runs the storefront in demo mode on port 3100.
+Pour le test d’intégration MongoDB, utiliser une base distincte dont le nom se termine par `_test`. Pointer temporairement `DATABASE_URL` vers cette base pour lancer `npm run db:seed`. Renseigner la même URI dans `MONGO_TEST_URL`, définir des identifiants admin dédiés au test et exécuter `npm run test:mongo` après le build.
 
-For the MongoDB integration test, apply the schema and seed a separate database whose name ends in `_test`. Set `MONGO_TEST_URL` to its URI, set test-only `ADMIN_USERNAME` and `ADMIN_PASSWORD`, then run `npm run test:mongo`. The test starts the production build on port 3101.
+## Structure
 
-## Structure and implementation plan
+- `src/app` contient les routes, `src/components` les composants et `src/admin` les opérations du back-office.
+- `src/domain` contient les modèles métier et la validation. `src/data` regroupe les accès au catalogue et aux commandes.
+- `src/integrations` contient les adaptateurs partenaires simulés. Les commandes de démo enregistrent le produit, la quantité, le prix, la devise et, le cas échéant, les paramètres UTM autorisés. Les noms, numéros de téléphone et villes sont validés puis écartés.
 
-- `src/app` handles storefront and administration routes. `src/components` contains shared UI for catalog, campaign and checkout.
-- `src/domain` holds catalog, market, order and attribution validation. `src/data` provides the demo and MongoDB catalog. Core products hold the shared presentation and media. Offers hold country, price, availability and affiliate identifiers. Currency, locale and delivery conditions belong to the market. Storefront copy is initially French.
-- `src/integrations` dispatches by the provider recorded on the selected offer. Every provider currently uses a mock adapter. Mock orders store offer, quantity, price, currency and optional consented UTM fields. Form names, phone numbers and cities are validated and discarded.
-- The two campaign routes use different layouts and configurable typography and colors. Add product-specific media and campaign layouts as real offers are selected.
-- Before public launch, replace demo content and legal placeholders with approved business information. Review the shareable consent and tracking requirements before introducing Meta or TikTok pixels. Add live order routing and postbacks only after obtaining verified provider specifications, credentials, attribution and delivery details. Storefront indexing is disabled in the demo.
+Avant la mise en ligne publique, remplacer les contenus de démo et les mentions légales provisoires. L’indexation est désactivée dans la démo.
 
 ## Demo photography
 

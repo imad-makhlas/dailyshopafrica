@@ -1,33 +1,30 @@
-import { Container, getContainer } from "@cloudflare/containers";
+import type { ExecutionContext } from "@cloudflare/workers-types";
+import type { MongoClient } from "mongodb";
+// @ts-expect-error OpenNext generates this module during build.
+import next from "../.open-next/worker.js";
+import { mongoRequest } from "../src/data/mongo-request";
 
-type Env = {
-  DAILYSHOP: DurableObjectNamespace<DailyShop>;
-  CATALOG_SOURCE?: "demo" | "mongodb";
-  DATABASE_URL?: string;
-  ADMIN_USERNAME?: string;
-  ADMIN_PASSWORD?: string;
+const worker = {
+  fetch(request: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
+    const scope: { client?: MongoClient } = {};
+    const close = async () => scope.client?.close();
+    return mongoRequest.run(scope, async () => {
+      try {
+        const response: Response = await next.fetch(request, env, ctx);
+        if (!response.body) {
+          ctx.waitUntil(close());
+          return response;
+        }
+        // Next.js can still query MongoDB while streaming server components.
+        const stream = new TransformStream<Uint8Array, Uint8Array>();
+        ctx.waitUntil(response.body.pipeTo(stream.writable).then(close, close));
+        return new Response(stream.readable, response);
+      } catch (error) {
+        ctx.waitUntil(close());
+        throw error;
+      }
+    });
+  },
 };
 
-export class DailyShop extends Container<Env> {
-  defaultPort = 3000;
-  sleepAfter = "5m";
-  envVars = {
-    CATALOG_SOURCE: this.env.CATALOG_SOURCE ?? (this.env.DATABASE_URL ? "mongodb" : "demo"),
-    DATABASE_URL: this.env.DATABASE_URL ?? "",
-    ADMIN_USERNAME: this.env.ADMIN_USERNAME ?? "",
-    ADMIN_PASSWORD: this.env.ADMIN_PASSWORD ?? "",
-  };
-}
-
-export default {
-  fetch(request, env) {
-    const url = new URL(request.url);
-    const headers = new Headers(request.headers);
-    headers.delete("cf-container-target-port");
-    headers.set("x-forwarded-host", url.host);
-    headers.set("x-forwarded-proto", url.protocol.slice(0, -1));
-
-    const container = getContainer(env.DAILYSHOP, "storefront");
-    return container.fetch(new Request(request, { headers, redirect: "manual" }));
-  },
-} satisfies ExportedHandler<Env>;
+export default worker;
