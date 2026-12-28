@@ -4,6 +4,7 @@
   "main": "./cloudflare/worker.ts",
   "compatibility_date": "2026-12-26",
   "compatibility_flags": ["nodejs_compat"],
+  "placement": { "region": "aws:eu-west-3" },
   "keep_vars": true,
   "observability": {
     "logs": {
