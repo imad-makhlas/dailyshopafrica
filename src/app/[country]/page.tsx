@@ -3,10 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { CategoryCard, ProductCard } from "@/components/storefront/cards";
-import { StructuredData } from "@/components/storefront/structured-data";
 import { buttonClass } from "@/components/ui/button";
 import { getHomeListings, getMarketCategories, requireMarket } from "@/data/storefront";
-import { publicMetadata, siteOrigin } from "@/domain/seo";
+import { publicMetadata } from "@/domain/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[country]">): Promise<Metadata> {
   const { country } = await params;
@@ -30,7 +29,6 @@ export default async function Home({ params }: PageProps<"/[country]">) {
   const base = `/${country}`;
 
   return <>
-    {country === "ci" && <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />}
     <div className="container-shell home">
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">

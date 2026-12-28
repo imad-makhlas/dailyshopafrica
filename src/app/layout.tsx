@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   title: { default: "DailyShop Africa", template: "%s | DailyShop Africa" },
-  description: "Découvrez notre sélection maison, tech, beauté et lifestyle en Côte d’Ivoire.",
+  description: "Découvrez la sélection DailyShop Africa et choisissez le catalogue disponible dans votre pays.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -3,6 +3,10 @@ import { extractProductColor, productPalette } from "../src/domain/product-theme
 
 test("homepage, market selector and accent-insensitive search", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez votre pays");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https:\/\/dailyshopafrica\.store\/?$/);
+  await page.getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
   await expect(page).toHaveURL(/\/ci$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
   await expect(page.getByRole("heading", { name: "Nos univers" })).toBeVisible();

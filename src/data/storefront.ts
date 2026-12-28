@@ -58,7 +58,7 @@ export const getPublishedCampaignSlug = cache(async (code: string, listing: List
 
 export async function getSitemapPaths() {
   if (!usesD1()) return [];
-  const paths = new Set<string>();
+  const paths = new Set<string>(["/"]);
   const products = new Map<string, string>();
   for (const { marketCode, productSlug, categorySlug, campaignSlug, config } of await readSitemapListings()) {
     const base = `/${marketCode}`;

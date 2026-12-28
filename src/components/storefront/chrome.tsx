@@ -3,7 +3,7 @@ import { ArrowDownRight, ChevronDown, Globe2, Headphones, MapPin, Search, Shoppi
 import type { Category } from "@/domain/catalog";
 import { upcomingMarkets, type Market } from "@/domain/markets";
 
-function Wordmark({ href, showIcon = true }: { href: string; showIcon?: boolean }) {
+export function Wordmark({ href, showIcon = true }: { href: string; showIcon?: boolean }) {
   return <Link className="wordmark" href={href} aria-label="DailyShop Africa, accueil">
     {showIcon && <span className="wordmark-icon"><ShoppingBag size={20} strokeWidth={1.75} aria-hidden /></span>}
     <span>DailyShop<span className="wordmark-africa"> Africa</span></span>
@@ -53,6 +53,7 @@ export function StoreHeader({ market, markets, categories }: { market: Market; m
             </Link>)}
             {upcomingMarkets.filter((entry) => !markets.some(({ code }) => code === entry.code)).map((entry) =>
               <span className="market-inactive" key={entry.code}>{entry.name}<small>Bientôt</small></span>)}
+            <Link href="/">Tous les pays</Link>
           </div>
         </details>
         <Link href={base + "/support"} className="header-help" aria-label="Aide et contact"><Headphones size={21} strokeWidth={1.65} aria-hidden /></Link>
