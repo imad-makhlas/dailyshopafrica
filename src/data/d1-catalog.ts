@@ -1,0 +1,112 @@
+import "server-only";
+import { catalogPageSize, searchTerms, sortCategories, type CatalogFilters, type Category, type Listing, type Media, type ProviderKey } from "@/domain/catalog";
+import type { Market } from "@/domain/markets";
+import { getD1 } from "./d1";
+
+const availableOffers = `
+  FROM offers o
+  JOIN markets m ON m.code = o.marketCode AND m.active = 1
+  JOIN providers a ON a.key = o.providerKey AND a.enabled = 1
+  JOIN products p ON p.slug = o.productSlug AND p.published = 1
+  JOIN categories c ON c.slug = p.categorySlug
+`;
+const publishedCampaign = "LEFT JOIN campaigns l ON l.offerId = o.id AND l.published = 1";
+const listingFields = `
+  o.id, o.price, o.popular, o.isNew, o.providerKey, o.externalId,
+  p.slug, p.name, p.description, p.features, p.media,
+  c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage,
+  l.slug AS campaignSlug
+`;
+const position = "o.position, o.productSlug";
+
+type ListingRow = {
+  id: string; price: number; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
+  slug: string; name: string; description: string; features: string; media: string;
+  categorySlug: string; categoryName: string; categoryImage: string; campaignSlug: string | null;
+};
+
+function toListing(row: ListingRow): Listing {
+  return {
+    product: {
+      slug: row.slug, name: row.name, description: row.description, categorySlug: row.categorySlug,
+      features: JSON.parse(row.features) as string[], media: JSON.parse(row.media) as Media[],
+    },
+    category: { slug: row.categorySlug, name: row.categoryName, image: row.categoryImage },
+    price: row.price, popular: Boolean(row.popular), isNew: Boolean(row.isNew),
+    campaignSlug: row.campaignSlug ?? undefined,
+    offer: { id: row.id, provider: row.providerKey, externalId: row.externalId },
+  };
+}
+
+export async function readMarkets() {
+  const { results } = await getD1().prepare(
+    "SELECT code, name, locale, currency, delivery FROM markets WHERE active = 1 ORDER BY name",
+  ).all<Market>();
+  return results;
+}
+
+export async function readCategories(code: string) {
+  const { results } = await getD1().prepare(`
+    SELECT DISTINCT c.slug, c.name, c.image
+    ${availableOffers} WHERE o.marketCode = ? AND o.active = 1
+  `).bind(code).all<Category>();
+  return sortCategories(results);
+}
+
+export async function readHomeListings(code: string) {
+  const db = getD1();
+  const [popular, arrivals] = await db.batch<ListingRow>(["popular", "isNew"].map((flag) => db.prepare(`
+    SELECT ${listingFields} ${availableOffers} ${publishedCampaign}
+    WHERE o.marketCode = ? AND o.active = 1 AND o.${flag} = 1
+    ORDER BY ${position} LIMIT 4
+  `).bind(code)));
+  return { popular: popular.results.map(toListing), arrivals: arrivals.results.map(toListing) };
+}
+
+export async function readCatalogPage(code: string, filters: CatalogFilters) {
+  const db = getD1();
+  const order = { featured: "o.popular DESC", new: "o.isNew DESC", "price-asc": "o.price ASC", "price-desc": "o.price DESC" };
+  const terms = searchTerms(filters.q);
+  const conditions = ["o.marketCode = ?", "o.active = 1"];
+  const params: string[] = [code];
+  if (filters.category) {
+    conditions.push("p.categorySlug = ?");
+    params.push(filters.category);
+  }
+  if (terms.length) {
+    conditions.push(`NOT EXISTS (
+      SELECT 1 FROM json_each(?) AS term
+      WHERE instr(p.searchText, term.value) = 0 AND instr(c.searchName, term.value) = 0
+    )`);
+    params.push(JSON.stringify(terms));
+  }
+  const where = conditions.join(" AND ");
+  const [page, count] = await db.batch<ListingRow | { total: number }>([
+    db.prepare(`
+      SELECT ${listingFields} ${availableOffers} ${publishedCampaign} WHERE ${where}
+      ORDER BY ${order[filters.sort]}, ${position} LIMIT ? OFFSET ?
+    `).bind(...params, catalogPageSize, (filters.page - 1) * catalogPageSize),
+    db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
+  ]);
+  return {
+    listings: (page.results as ListingRow[]).map(toListing),
+    total: (count.results[0] as { total: number }).total,
+  };
+}
+
+export async function readListing(code: string, slug: string) {
+  const row = await getD1().prepare(`
+    SELECT ${listingFields} ${availableOffers} ${publishedCampaign}
+    WHERE o.marketCode = ? AND o.active = 1 AND o.productSlug = ?
+  `).bind(code, slug).first<ListingRow>();
+  return row ? toListing(row) : undefined;
+}
+
+export async function readCampaign(code: string, slug: string) {
+  const row = await getD1().prepare(`
+    SELECT ${listingFields}, l.config ${availableOffers}
+    JOIN campaigns l ON l.offerId = o.id AND l.published = 1
+    WHERE l.marketCode = ? AND l.slug = ? AND o.active = 1
+  `).bind(code, slug).first<ListingRow & { config: string }>();
+  return row ? { listing: toListing(row), config: JSON.parse(row.config) as unknown } : undefined;
+}

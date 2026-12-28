@@ -1,10 +1,9 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "dailyshopafrica",
-  "main": "./cloudflare/worker.ts",
+  "main": "./.open-next/worker.js",
   "compatibility_date": "2026-12-26",
   "compatibility_flags": ["nodejs_compat"],
-  "placement": { "region": "aws:eu-west-3" },
   "keep_vars": true,
   "observability": {
     "logs": {
@@ -19,13 +18,12 @@
   "r2_buckets": [
     { "binding": "PRODUCT_IMAGES", "bucket_name": "dailyshopafrica-product-images" }
   ],
-  "vars": {
-    "CATALOG_SOURCE": "mongodb"
-  },
   "env": {
     "local": {
       "name": "dailyshopafrica-local",
-      "vars": { "CATALOG_SOURCE": "mongodb" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "dailyshopafrica-local", "database_id": "00000000-0000-4000-8000-000000000001" }
+      ],
       "r2_buckets": [
         { "binding": "PRODUCT_IMAGES", "bucket_name": "dailyshopafrica-product-images" }
       ]

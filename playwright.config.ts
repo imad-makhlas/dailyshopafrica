@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testIgnore: "**/*.mongo.spec.ts",
+  testIgnore: "**/*.d1.spec.ts",
   timeout: 90_000,
   expect: { timeout: 20_000 },
   use: {
@@ -16,7 +16,7 @@ export default defineConfig({
       ? "npm run start -- --hostname 127.0.0.1 --port 3100"
       : "npm run dev -- --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100/ci",
-    env: { CATALOG_SOURCE: "demo", ADMIN_USERNAME: "", ADMIN_PASSWORD: "" },
+    env: { ADMIN_USERNAME: "", ADMIN_PASSWORD: "" },
     timeout: 120_000,
   },
 });

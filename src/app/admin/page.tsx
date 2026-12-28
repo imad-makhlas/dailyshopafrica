@@ -8,8 +8,8 @@ import { AdminSignIn } from "@/admin/sign-in";
 import { signOutAdmin } from "@/admin/session-actions";
 import { AdminForm } from "@/admin/form";
 import { adminSections, getEditor, type AdminSection } from "@/admin/editor";
-import { usesMongo } from "@/data/mongo";
-import { readRecentOrders } from "@/data/mongo-orders";
+import { usesD1 } from "@/data/d1";
+import { readRecentOrders } from "@/data/d1-orders";
 import { formatPrice } from "@/domain/markets";
 import { buttonClass } from "@/components/ui/button";
 
@@ -49,8 +49,8 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   const section = typeof query.section === "string" && Object.hasOwn(adminSections, query.section)
     ? query.section as keyof typeof adminSections : "products";
   const id = typeof query.id === "string" ? query.id : "";
-  const mongo = usesMongo();
-  const editor = mongo && section !== "orders" ? await getEditor(section as AdminSection, id) : undefined;
+  const catalogEnabled = usesD1();
+  const editor = catalogEnabled && section !== "orders" ? await getEditor(section as AdminSection, id) : undefined;
   const selected = editor?.records.find(({ value }) => value === id);
   const dependency = editor?.missingDependency;
   const DependencyIcon = dependency ? sectionIcons[dependency.section] : Package;
@@ -59,7 +59,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   return <div className="admin-shell">
     <aside className="admin-sidebar">
       <Link href="/admin" className="admin-brand"><ShoppingBag size={19} aria-hidden /><span>DailyShop Africa</span></Link>
-      {mongo && <nav className="admin-nav" aria-label="Sections d’administration">
+      {catalogEnabled && <nav className="admin-nav" aria-label="Sections d’administration">
         {(Object.keys(adminSections) as (keyof typeof adminSections)[]).map((key) => {
           const Icon = sectionIcons[key];
           return <Link key={key} href={`/admin?section=${key}`} aria-current={key === section ? "page" : undefined}>
@@ -85,10 +85,10 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
           {selected && !dependency && <Link className={buttonClass()} href={sectionUrl}><Plus size={16} aria-hidden /> Ajouter</Link>}
         </div>
 
-        {!mongo && <div className="admin-panel admin-empty"><span className="admin-empty-icon"><Package size={25} aria-hidden /></span>
-          <h3>Catalogue de démonstration</h3><p>Activez MongoDB pour gérer le catalogue et les simulations.</p>
+        {!catalogEnabled && <div className="admin-panel admin-empty"><span className="admin-empty-icon"><Package size={25} aria-hidden /></span>
+          <h3>Catalogue de démonstration</h3><p>Utilisez la prévisualisation Cloudflare avec D1 pour gérer le catalogue et les simulations.</p>
         </div>}
-        {mongo && section === "orders" && <RecentOrders />}
+        {catalogEnabled && section === "orders" && <RecentOrders />}
         {dependency && <section className="admin-panel admin-empty">
           <span className="admin-empty-icon"><DependencyIcon size={26} strokeWidth={1.6} aria-hidden /></span>
           <h3>{dependency.title}</h3>

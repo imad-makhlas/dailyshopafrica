@@ -15,15 +15,15 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "playwright test",
-    "test:mongo": "playwright test --config playwright.mongo.config.ts",
-    "db:push": "node --env-file-if-exists=.env --import tsx scripts/mongo.ts init",
-    "db:seed": "node --env-file-if-exists=.env --import tsx scripts/mongo.ts seed"
+    "test:d1": "npm run db:init:local -- --persist-to .wrangler/d1-test-state && npm run db:seed:local -- --persist-to .wrangler/d1-test-state && playwright test --config playwright.d1.config.ts",
+    "db:init:local": "wrangler d1 migrations apply DB --env local --local",
+    "db:seed:local": "node --import tsx scripts/d1-data.ts demo && wrangler d1 execute DB --env local --local --file .wrangler/d1-demo.sql",
+    "db:export:atlas": "node --env-file-if-exists=.env --import tsx scripts/d1-data.ts atlas"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",
-    "mongodb": "7.10.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -42,6 +42,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "mongodb": "7.10.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

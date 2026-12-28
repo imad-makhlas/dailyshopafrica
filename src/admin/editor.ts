@@ -22,8 +22,8 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
   switch (section) {
     case "products": {
       const [records, categories] = await Promise.all([
-        db.products.find().sort({ name: 1 }).map(({ _id, ...product }) => ({ slug: _id, ...product })).toArray(),
-        db.categories.find().sort({ name: 1 }).map(({ _id, ...category }) => ({ slug: _id, ...category })).toArray(),
+        db.listProducts(),
+        db.listCategories(),
       ]);
       const row = records.find(({ slug }) => slug === id);
       return {
@@ -44,7 +44,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       };
     }
     case "categories": {
-      const records = await db.categories.find().sort({ name: 1 }).map(({ _id, ...category }) => ({ slug: _id, ...category })).toArray();
+      const records = await db.listCategories();
       const row = records.find(({ slug }) => slug === id);
       return { records: records.map(({ slug, name }) => option(slug, name)), fields: [
         { name: "slug", label: "Slug", value: row?.slug, locked: Boolean(row) },
@@ -53,7 +53,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       ] };
     }
     case "markets": {
-      const records = await db.markets.find().sort({ name: 1 }).map(({ _id, ...market }) => ({ code: _id, ...market })).toArray();
+      const records = await db.listMarkets();
       const row = records.find(({ code }) => code === id);
       return { records: records.map(({ code, name }) => option(code, name)), fields: [
         { name: "code", label: "Code pays (ex. ci)", value: row?.code, locked: Boolean(row) },
@@ -65,7 +65,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       ] };
     }
     case "providers": {
-      const records = await db.providers.find().sort({ _id: 1 }).map(({ _id, ...provider }) => ({ key: _id, ...provider })).toArray();
+      const records = await db.listProviders();
       const row = records.find(({ key }) => key === id);
       return { records: records.map(({ key, label }) => option(key, label)), fields: [
         { name: "key", label: "Adaptateur de démonstration", value: row?.key, options: (row ? [row.key] : [...providerKeys]).map((key) => option(key)) },
@@ -75,10 +75,10 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
     }
     case "offers": {
       const [records, markets, products, providers] = await Promise.all([
-        db.offers.find().sort({ marketCode: 1, productSlug: 1 }).map(({ _id, ...offer }) => ({ id: _id, ...offer })).toArray(),
-        db.markets.find().map(({ _id, name }) => ({ code: _id, name })).toArray(),
-        db.products.find().map(({ _id, name }) => ({ slug: _id, name })).toArray(),
-        db.providers.find().map(({ _id, label }) => ({ key: _id, label })).toArray(),
+        db.listOffers(),
+        db.listMarkets(),
+        db.listProductNames(),
+        db.listProviders(),
       ]);
       const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
@@ -105,11 +105,11 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
     }
     case "campaigns": {
       const [records, offers, products] = await Promise.all([
-        db.campaigns.find().sort({ slug: 1 }).map(({ _id, ...campaign }) => ({ id: _id, ...campaign })).toArray(),
-        db.offers.find().sort({ productSlug: 1 }).map(({ _id, ...offer }) => ({ id: _id, ...offer })).toArray(),
-        db.products.find().project<{ _id: string; name: string }>({ name: 1 }).toArray(),
+        db.listCampaigns(),
+        db.listOffers(),
+        db.listProductNames(),
       ]);
-      const productNames = new Map(products.map(({ _id, name }) => [_id, name]));
+      const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
       const config = campaignSchema.safeParse(row?.config).data;
       return {

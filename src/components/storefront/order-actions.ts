@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { usesMongo } from "@/data/mongo";
-import { saveMockOrder } from "@/data/mongo-orders";
+import { usesD1 } from "@/data/d1";
+import { saveMockOrder } from "@/data/d1-orders";
 import { getListing, requireMarket } from "@/data/storefront";
 import { checkoutSchema, readAttribution, type OrderFormState } from "@/domain/order";
 import { simulateConversion } from "@/integrations/affiliate";
@@ -21,7 +21,7 @@ export async function submitOrder(code: string, slug: string, _state: OrderFormS
     reference, quantity, market: code, externalOfferId: listing.offer.externalId,
   });
 
-  if (usesMongo()) {
+  if (usesD1()) {
     const order = await saveMockOrder(reference, {
       quantity, status: conversion.status, offerId: listing.offer.id, unitPrice: listing.price,
       currency: market.currency, ...(Object.keys(attribution).length ? { attribution } : {}),

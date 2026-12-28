@@ -5,9 +5,9 @@ Boutique en français pour la Côte d’Ivoire, construite avec Next.js App Rout
 ## Architecture
 
 - **Next.js** sert la boutique, le tunnel de commande et le back-office `/admin`.
-- **MongoDB Atlas** stocke les produits, catégories, offres par pays, campagnes et commandes. L’application utilise le driver Node.js de MongoDB.
+- **Cloudflare D1** stocke les catégories, produits, pays, offres, campagnes et simulations de commande. Le Worker accède à la base par la liaison `DB`.
 - **Cloudflare Workers** est la cible de déploiement de l’application. En local, Next.js s’exécute avec Node.js.
-- **Cloudflare R2** stocke les photos produit importées depuis le back-office. MongoDB garde leurs chemins et l’ordre d’affichage. Les images de démonstration se trouvent dans `public/images`.
+- **Cloudflare R2** stocke les photos importées depuis le back-office. D1 garde leurs chemins et l’ordre d’affichage. Les images de démonstration se trouvent dans `public/images`.
 
 ## Démarrer en local
 
@@ -18,30 +18,40 @@ npm ci
 npm run dev
 ```
 
-Ouvrir [la boutique](http://localhost:3000/ci). Sans fichier `.env`, le catalogue affiche huit produits de démonstration.
+Ouvrir [la boutique](http://localhost:3000/ci). Next.js en développement affiche les huit produits de démonstration.
 
-## Relier MongoDB Atlas
+## Tester D1 et R2 en local
 
-1. Copier `.env.example` vers `.env` à la racine. Renseigner `DATABASE_URL` avec l’URI Atlas et le nom de la base, puis mettre `CATALOG_SOURCE=mongodb`. Garder `.env` hors de Git.
-2. Exécuter `npm run db:push` pour créer les index. Pour ajouter le catalogue de démonstration, exécuter `npm run db:seed`. Le seed conserve les fiches déjà présentes.
-3. Renseigner `ADMIN_USERNAME` et `ADMIN_PASSWORD` dans `.env`, avec un mot de passe d’au moins 24 caractères. Redémarrer Next.js et ouvrir [le back-office](http://localhost:3000/admin).
-
-Dans le back-office, créer une catégorie puis un produit et son offre pour le pays visé. Une offre active associée à un produit publié permet de l’afficher dans la boutique. Les commandes et les intégrations partenaires sont simulées.
-
-## Préparer le Worker Cloudflare
-
-OpenNext adapte le build Next.js pour le Worker `dailyshopafrica`. Les images WebP de démonstration sont servies comme fichiers statiques par le Worker.
+Copier `.env.example` vers `.env`, renseigner `ADMIN_USERNAME` et `ADMIN_PASSWORD` et choisir un mot de passe d’au moins 24 caractères. Les commandes ci-dessous utilisent la base et le stockage émulés par Wrangler.
 
 ```sh
+npm run db:init:local
+npm run db:seed:local
 npm run build:cloudflare
 npm run preview:cloudflare
 ```
 
-Ouvrir [la prévisualisation locale](http://localhost:8787/ci). Wrangler charge les variables locales depuis `.env` ou `.dev.vars`. Utiliser la configuration Atlas locale décrite plus haut pour tester le catalogue MongoDB. Sous Windows, OpenNext recommande WSL.
+Ouvrir [la boutique locale](http://localhost:8787/ci) ou [l’administration locale](http://localhost:8787/admin). Le seed local ajoute des produits de démonstration. Sous Windows, OpenNext recommande WSL.
 
-Pour tester l’import depuis l’admin, utiliser la prévisualisation et une base Atlas de test. Dans **Catégories**, le bouton **Importer une image** sélectionne une photo depuis l’ordinateur. Dans **Produits**, **Ajouter des photos** permet de choisir plusieurs fichiers et de définir la photo principale. Les photos restent dans le bucket R2 émulé par Wrangler.
+Dans l’admin, créer une catégorie, un produit et une offre pour un pays actif. Une offre disponible associée à un produit publié et à un partenaire actif s’affiche dans le catalogue de ce pays.
 
-Le Worker en ligne utilise la liaison `PRODUCT_IMAGES` déclarée dans `wrangler.jsonc`. Elle pointe vers le bucket privé `dailyshopafrica-product-images`, que le Worker utilise pour enregistrer et servir les photos. Avant de publier l’application, transférer les photos déjà importées en local qui sont référencées par le catalogue et vérifier les secrets de production et l’accès réseau d’Atlas depuis Cloudflare.
+## Mettre en service la base de production
+
+1. Dans Cloudflare, créer la base D1 `dailyshopafrica`. Déclarer la liaison `DB` dans la section principale de `wrangler.jsonc` avec son identifiant.
+2. Appliquer les migrations depuis une session Wrangler authentifiée avec `npx wrangler d1 migrations apply dailyshopafrica --remote`.
+3. Importer le catalogue existant avec la procédure ci-dessous ou créer les fiches dans l’admin après le déploiement. Pour afficher `/ci`, la base doit contenir un pays actif de code `ci`.
+4. Déployer le Worker. Conserver les secrets Cloudflare `ADMIN_USERNAME` et `ADMIN_PASSWORD` dans les paramètres de production. Le Worker utilise la liaison `PRODUCT_IMAGES` pour servir les photos depuis le bucket `dailyshopafrica-product-images`.
+
+### Importer les données existantes d’Atlas
+
+Dans le fichier local ignoré `.env`, renseigner `ATLAS_MIGRATION_URL` avec l’URI Atlas et le nom de la base source. `DATABASE_URL` sert de valeur de secours pour une configuration existante. Suspendre les modifications du catalogue source le temps de l’export et de l’import.
+
+```sh
+npm run db:export:atlas
+npx wrangler d1 execute dailyshopafrica --remote --file .wrangler/d1-atlas.sql
+```
+
+L’export lit la base source et préserve les identifiants et les références de médias. L’import conserve les lignes D1 ayant déjà le même identifiant. Utiliser une base D1 de production vide pour la migration initiale. Le bucket de production sert les photos déjà présentes. Pour chaque photo importée uniquement dans la prévisualisation, copier l’objet `products/<nom-du-fichier>` du bucket local vers le même chemin du bucket distant avant la publication.
 
 ## Vérifications
 
@@ -53,7 +63,7 @@ npx playwright install chromium
 npm test
 ```
 
-Pour le test d’intégration MongoDB, utiliser une base distincte dont le nom se termine par `_test`. Pointer temporairement `DATABASE_URL` vers cette base pour lancer `npm run db:seed`. Renseigner la même URI dans `MONGO_TEST_URL`, définir des identifiants admin dédiés au test et exécuter `npm run test:mongo` après le build.
+Après `npm run build:cloudflare`, exécuter `npm run test:d1` pour tester la recherche, l’admin et la simulation de commande avec un état D1 local dédié.
 
 ## Structure
 
