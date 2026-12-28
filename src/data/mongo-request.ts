@@ -3,6 +3,7 @@ import type { MongoClient } from "mongodb";
 
 export type MongoRequest = {
   client?: MongoClient;
+  mongoTlsUpgrades?: number;
   probeNativeTls?: (hostname: string, port: number, upgrade: boolean) => Promise<void>;
 };
 

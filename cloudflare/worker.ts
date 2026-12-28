@@ -3,6 +3,9 @@ import { connect } from "cloudflare:sockets";
 // @ts-expect-error OpenNext generates this module during build.
 import next from "../.open-next/worker.js";
 import { mongoRequest, type MongoRequest } from "../src/data/mongo-request";
+import { connectAtlasTls } from "./atlas-tls";
+
+Object.defineProperty(globalThis, Symbol.for("dailyshop.mongodb.connectAtlasTls"), { value: connectAtlasTls });
 
 async function probeNativeTls(hostname: string, port: number, upgrade: boolean) {
   let socket = connect({ hostname, port }, { secureTransport: upgrade ? "starttls" : "on", allowHalfOpen: false });

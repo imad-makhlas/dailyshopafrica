@@ -78,7 +78,8 @@ export async function GET() {
   const member = records.find(({ name, port }) => atlasDomain.test(name) && port === 27017);
   if (!member) return Response.json({ dns: { ok: false, status: "no-atlas-member" } }, { headers: responseHeaders });
 
-  const native = mongoRequest.getStore()?.probeNativeTls;
+  const scope = mongoRequest.getStore();
+  const native = scope?.probeNativeTls;
   const [tcp, tls, nativeTls, upgradedTls] = await Promise.all([
     probe(() => connectToMember(member.name, member.port, false)),
     probe(() => connectToMember(member.name, member.port, true)),
@@ -86,5 +87,8 @@ export async function GET() {
     native && probe(() => native(member.name, member.port, true)),
   ]);
   const mongo = await probe(() => getMongoDb().collection("Market").findOne({}, { projection: { _id: 1 }, maxTimeMS: 4000 }));
-  return Response.json({ dns: { ok: true, members: records.length }, tcp, tls, nativeTls, upgradedTls, mongo }, { headers: responseHeaders });
+  return Response.json({
+    dns: { ok: true, members: records.length }, tcp, tls, nativeTls, upgradedTls, mongo,
+    mongoTlsUpgrades: scope?.mongoTlsUpgrades ?? 0,
+  }, { headers: responseHeaders });
 }
