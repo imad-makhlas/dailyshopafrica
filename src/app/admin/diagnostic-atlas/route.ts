@@ -1,13 +1,17 @@
 import { resolveSrv } from "node:dns/promises";
 import { createConnection } from "node:net";
 import { connect } from "node:tls";
+import { BSON } from "mongodb";
 import { hasAdminSession } from "@/admin/access";
 import { getMongoDb } from "@/data/mongo";
-import { mongoRequest } from "@/data/mongo-request";
+import { mongoRequest, type MongoRequest } from "@/data/mongo-request";
 
 const responseHeaders = { "Cache-Control": "private, no-store" };
 const atlasDomain = /(?:^|\.)mongodb\.net$/i;
 const socketTimeoutMs = 4000;
+const mongoMessageHeaderBytes = 16;
+const mongoMessageOpcode = 2013;
+const helloRequestId = 1;
 
 const connectionSignals = [
   [/proxy request failed|cannot connect to the specified address/i, "socket-proxy-rejected"],
@@ -60,6 +64,49 @@ function connectToMember(host: string, port: number, secure: boolean) {
   });
 }
 
+async function probeNativeMongoHello(native: NonNullable<MongoRequest["probeNativeTls"]>, host: string, port: number) {
+  let phase: "connect" | "write" | "read" = "connect";
+  const result = await probe(() => native(host, port, true, async ({ readable, writable }) => {
+    const command = BSON.serialize({ hello: 1, $db: "admin" });
+    // OP_MSG has four bytes of flags and one section kind byte before the BSON document.
+    const documentOffset = mongoMessageHeaderBytes + 5;
+    const request = Buffer.alloc(documentOffset + command.length);
+    request.writeInt32LE(request.length);
+    request.writeInt32LE(helloRequestId, 4);
+    request.writeInt32LE(mongoMessageOpcode, 12);
+    request.set(command, documentOffset);
+
+    phase = "write";
+    const writer = writable.getWriter();
+    try {
+      await writer.write(request);
+    } finally {
+      writer.releaseLock();
+    }
+
+    phase = "read";
+    const reader = readable.getReader();
+    const header = Buffer.alloc(mongoMessageHeaderBytes);
+    try {
+      let offset = 0;
+      while (offset < header.length) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error("Socket closed before the MongoDB reply");
+        const chunk = value.subarray(0, header.length - offset);
+        header.set(chunk, offset);
+        offset += chunk.length;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (header.readInt32LE() < documentOffset + 5
+      || header.readInt32LE(8) !== helloRequestId || header.readInt32LE(12) !== mongoMessageOpcode) {
+      throw new Error("Unexpected MongoDB reply header");
+    }
+  }));
+  return { ...result, phase: result.ok ? "reply" : phase };
+}
+
 export async function GET() {
   if (!(await hasAdminSession())) return new Response("Connexion admin requise.", { status: 401, headers: responseHeaders });
 
@@ -86,9 +133,10 @@ export async function GET() {
     native && probe(() => native(member.name, member.port, false)),
     native && probe(() => native(member.name, member.port, true)),
   ]);
+  const nativeMongoHello = native && await probeNativeMongoHello(native, member.name, member.port);
   const mongo = await probe(() => getMongoDb().collection("Market").findOne({}, { projection: { _id: 1 }, maxTimeMS: 4000 }));
   return Response.json({
-    dns: { ok: true, members: records.length }, tcp, tls, nativeTls, upgradedTls, mongo,
+    dns: { ok: true, members: records.length }, tcp, tls, nativeTls, upgradedTls, nativeMongoHello, mongo,
     mongoTlsUpgrades: scope?.mongoTlsUpgrades ?? 0,
   }, { headers: responseHeaders });
 }

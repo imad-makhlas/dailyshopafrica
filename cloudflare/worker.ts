@@ -7,7 +7,7 @@ import { connectAtlasTls } from "./atlas-tls";
 
 Object.defineProperty(globalThis, Symbol.for("dailyshop.mongodb.connectAtlasTls"), { value: connectAtlasTls });
 
-async function probeNativeTls(hostname: string, port: number, upgrade: boolean) {
+const probeNativeTls: NonNullable<MongoRequest["probeNativeTls"]> = async (hostname, port, upgrade, exchange) => {
   let socket = connect({ hostname, port }, { secureTransport: upgrade ? "starttls" : "on", allowHalfOpen: false });
   void socket.closed.catch(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,11 +22,12 @@ async function probeNativeTls(hostname: string, port: number, upgrade: boolean) 
       void socket.closed.catch(() => undefined);
       await Promise.race([socket.opened, deadline]);
     }
+    if (exchange) await Promise.race([exchange(socket), deadline]);
   } finally {
     clearTimeout(timer);
     void socket.close().catch(() => undefined);
   }
-}
+};
 
 const worker = {
   fetch(request: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
