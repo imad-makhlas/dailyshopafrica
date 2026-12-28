@@ -15,6 +15,13 @@
     "binding": "ASSETS",
     "directory": "./.open-next/assets"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dailyshopafrica",
+      "database_id": "601182fd-6615-4ffa-be18-62e29dbd8651"
+    }
+  ],
   "r2_buckets": [
     { "binding": "PRODUCT_IMAGES", "bucket_name": "dailyshopafrica-product-images" }
   ],
