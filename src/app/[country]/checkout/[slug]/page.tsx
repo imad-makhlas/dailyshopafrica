@@ -7,7 +7,7 @@ import { getListing, requireMarket } from "@/data/storefront";
 import { formatPrice } from "@/domain/markets";
 import { readAttribution } from "@/domain/order";
 
-export const metadata: Metadata = { title: "Simuler une commande" };
+export const metadata: Metadata = { title: "Votre commande", robots: { index: false, follow: false } };
 
 export default async function Checkout({ params, searchParams }: PageProps<"/[country]/checkout/[slug]">) {
   const { country, slug } = await params;
@@ -15,9 +15,8 @@ export default async function Checkout({ params, searchParams }: PageProps<"/[co
   if (!listing) notFound();
   return <div className="container-shell content-page">
     <Breadcrumb links={[{ href: `/${country}`, label: "Accueil" }, { href: `/${country}/products/${slug}`, label: listing.product.name }]} current="Commande" />
-    <h1>Simuler une commande</h1>
+    <h1>Votre commande</h1>
     <p className="detail-price">{listing.product.name} · {formatPrice(listing.price, market)} par unité</p>
-    <p className="muted mt-2">Renseignez des coordonnées fictives. Cette simulation ne déclenche ni paiement ni livraison.</p>
-    <OrderForm code={country} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])} />
+    <OrderForm market={market} unitPrice={listing.price} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])} />
   </div>;
 }

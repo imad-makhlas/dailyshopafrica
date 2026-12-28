@@ -1,0 +1,119 @@
+import { randomUUID } from "node:crypto";
+import type { CSSProperties } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Gift, Package, Sparkles } from "lucide-react";
+import { ProductCard } from "@/components/storefront/cards";
+import { OrderForm } from "@/components/storefront/order-form";
+import { ProductMedia } from "@/components/storefront/product-media";
+import { StructuredData } from "@/components/storefront/structured-data";
+import { getProductSuggestions } from "@/data/storefront";
+import type { Campaign, Listing } from "@/domain/catalog";
+import { formatPrice, type Market } from "@/domain/markets";
+import type { Attribution } from "@/domain/order";
+import { productPalette } from "@/domain/product-theme";
+import { siteOrigin } from "@/domain/seo";
+import styles from "./product-presentation.module.css";
+
+const benefitIcons = [Package, Sparkles, Gift];
+const standardPalette = productPalette("catalogue", "#234b3e", {
+  background: "#ffffff",
+  surface: "#ffffff",
+  gradientStart: "#ffffff",
+  gradientEnd: "#ffffff",
+});
+
+function summary(description: string) {
+  if (description.length <= 220) return description;
+  return description.slice(0, 217).replace(/\s+\S*$/, "") + "…";
+}
+
+export async function ProductPresentation({ listing, market, campaign, path, attribution }: {
+  listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution;
+}) {
+  const { product, category, price } = listing;
+  const suggestions = await getProductSuggestions(market.code, product.slug, category.slug);
+  const primary = campaign && product.media.find(({ kind }) => kind === "IMAGE");
+  const palette = campaign ? productPalette(product.categorySlug, primary?.themeColor ?? primary?.photoColor, {
+    background: campaign.background,
+    foreground: campaign.foreground,
+    ...campaign.theme,
+  }) : standardPalette;
+  const theme = Object.fromEntries(Object.entries(palette).map(([key, value]) => [`--product-${key}`, value])) as CSSProperties;
+  const base = `/${market.code}`;
+  const description = campaign?.intro ?? summary(product.description);
+  const details = campaign?.details || (description !== product.description ? product.description : undefined);
+  const features = campaign?.benefits?.length ? campaign.benefits : product.features;
+  const campaignMedia = campaign?.media ?? [];
+  const media = campaignMedia.some(({ kind }) => kind === "IMAGE") ? campaignMedia
+    : [...new Map([...product.media, ...campaignMedia].map((item) => [item.src, item])).values()];
+  const previewPhoto = media.find(({ kind }) => kind === "IMAGE");
+  const formattedPrice = formatPrice(price, market);
+  const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : "Commander";
+  const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
+  return <article className={`${styles.page} ${campaignClass}`} style={theme}
+    data-layout={campaign?.layout ?? "STANDARD"} data-campaign={campaign ? "" : undefined}
+    data-font={campaign?.font} data-motion={campaign?.motion ? "on" : undefined}>
+    <StructuredData data={{
+      "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description,
+      url: new URL(path, siteOrigin).href, category: category.name,
+      image: media.filter(({ kind }) => kind === "IMAGE").map(({ src }) => new URL(src, siteOrigin).href),
+    }} />
+    <div className={`product-page-shell ${styles.hero}`}>
+      <div className={styles.heroMedia}><ProductMedia media={media} /></div>
+      <header className={styles.heroCopy}>
+        <p className={styles.eyebrow}>{campaign ? `${product.name} · ${category.name}` : category.name}</p>
+        <h1>{campaign?.title ?? product.name}</h1>
+        {campaign?.subtitle && <p className={styles.subtitle}>{campaign.subtitle}</p>}
+        <p className={styles.intro}>{description}</p>
+        <p className={`${styles.price} detail-price`}>{formattedPrice}</p>
+        <a className={styles.cta} href="#commande">
+          {actionLabel} <ArrowRight size={19} aria-hidden />
+        </a>
+      </header>
+    </div>
+
+    {features.length > 0 && <div className={styles.benefitStrip}>
+      <ul className={`product-page-shell ${styles.benefits}`} aria-label="Points forts">
+        {features.map((feature, index) => {
+          const [label, note] = feature.split("|", 2).map((part) => part.trim());
+          const Icon = benefitIcons[index % benefitIcons.length];
+          return <li key={`${index}-${feature}`}><Icon size={34} strokeWidth={1.45} aria-hidden />
+            <div><strong>{label}</strong>{note && <p>{note}</p>}</div>
+          </li>;
+        })}
+      </ul>
+    </div>}
+
+    <div className={styles.detailsAndOrder}>
+      <div className={`product-page-shell ${styles.conversion}`} data-mobile-order={campaign?.mobileOrder}>
+        <section className={styles.details} aria-labelledby="product-details">
+          <h2 id="product-details">Les détails</h2>
+          {details && <p>{details}</p>}
+          <div className={styles.productSummary}>
+            {previewPhoto && <div className={styles.summaryPhoto}>
+              <Image src={previewPhoto.src} alt="" fill sizes="90px" />
+            </div>}
+            <div><h3>{product.name}</h3><p>{formattedPrice} par unité</p></div>
+          </div>
+        </section>
+        <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
+          <h2 id="product-order">Votre commande</h2>
+          <p className={styles.orderPrice}>{formattedPrice} par unité</p>
+          <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution} embedded />
+        </section>
+      </div>
+    </div>
+    {suggestions.length > 0 && <section className={styles.suggestions} aria-labelledby="product-suggestions">
+      <div className="product-page-shell">
+        <div className={styles.suggestionsHeading}>
+          <h2 id="product-suggestions">À découvrir aussi</h2>
+          <Link className="text-link" href={`${base}/products?sort=new`}>Voir les nouveautés <ArrowRight size={15} aria-hidden /></Link>
+        </div>
+        <div className="card-grid">
+          {suggestions.map((suggestion) => <ProductCard key={suggestion.product.slug} listing={suggestion} market={market} />)}
+        </div>
+      </div>
+    </section>}
+  </article>;
+}

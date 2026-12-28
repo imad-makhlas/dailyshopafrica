@@ -7,26 +7,35 @@ import { hasAdminSession } from "@/admin/access";
 import { adminCatalog } from "@/admin/catalog-db";
 import { usesD1 } from "@/data/d1";
 import { saveCatalogMedia } from "@/data/product-photos";
-import { campaignSchema, providerKeys } from "@/domain/catalog";
+import { campaignSchema, colorSchema, isCampaignVideo, providerKeys, type Media } from "@/domain/catalog";
 import { isProductVideo } from "@/domain/product-photos";
+import { themeKeys } from "@/domain/product-theme";
 
 const slug = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
 const marketCode = z.string().trim().regex(/^[a-z]{2}$/);
 const short = z.string().trim().min(1).max(120);
 const checked = z.preprocess((value) => value === "on", z.boolean());
+const optionalColor = z.preprocess((value) => value === "" ? undefined : value, colorSchema.optional());
+const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const fields = z.discriminatedUnion("section", [
   z.object({ section: z.literal("categories"), slug, name: short, image: z.string().trim().max(120) }),
   z.object({ section: z.literal("markets"), code: marketCode, name: short, locale: z.string().regex(/^[a-z]{2}-[A-Z]{2}$/),
     currency: z.string().regex(/^[A-Z]{3}$/), delivery: z.string().trim().min(1).max(1000), active: checked }),
   z.object({ section: z.literal("providers"), key: z.enum(providerKeys), label: short, enabled: checked }),
   z.object({ section: z.literal("products"), slug, name: short, description: z.string().trim().min(1).max(1500), categorySlug: slug,
-    features: z.string().max(1200), media: z.string().max(1000), published: checked }),
+    features: z.string().max(1200), media: z.string().max(1000), published: checked,
+    photoColor: optionalColor, themeColor: optionalColor }),
   z.object({ section: z.literal("offers"), marketCode, productSlug: slug, providerKey: z.enum(providerKeys),
     externalId: short, price: z.coerce.number().int().min(1).max(100000000), active: checked, popular: checked, isNew: checked }),
-  z.object({ section: z.literal("campaigns"), offerId: short, slug, published: checked }).extend(campaignSchema.shape),
+  z.object({
+    section: z.literal("campaigns"), recordId: short.optional(), offerId: short, slug, published: checked,
+    campaignMedia: z.string().max(1000), video: z.string().trim().max(600).refine((value) => !value || isCampaignVideo(value)),
+    details: z.string().trim().max(1500), benefits: z.string().max(1812),
+    mobileOrder: z.enum(["DETAILS", "ORDER"]), motion: checked,
+  }).extend(campaignSchema.pick({ layout: true, title: true, subtitle: true, intro: true, actionLabel: true, font: true }).shape),
 ]);
 
-export type AdminState = { message?: string; success?: boolean; media?: string[] };
+export type AdminState = { message?: string; success?: boolean; media?: string[]; photoColor?: string };
 
 export async function saveAdminRecord(_state: AdminState, formData: FormData): Promise<AdminState> {
   if (!usesD1() || !(await hasAdminSession())) return { message: "Accès indisponible." };
@@ -34,6 +43,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   if (!data.success) return { message: "Vérifiez les champs et leurs formats." };
   const db = adminCatalog();
   let savedMedia: string[] | undefined;
+  let photoColor: string | undefined;
 
   try {
     switch (data.data.section) {
@@ -62,18 +72,21 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "products": {
-        const { slug, name, description, categorySlug, published, media, features } = data.data;
+        const { slug, name, description, categorySlug, published, media, features, photoColor: analyzedColor, themeColor } = data.data;
         if (!(await db.categoryExists(categorySlug))) return { message: "La catégorie sélectionnée est introuvable." };
         const result = await saveCatalogMedia(media, formData);
         if ("message" in result) return result;
-        const items = result.paths.map((src) => ({
-          src, alt: name, kind: isProductVideo(src) ? "VIDEO" as const : "IMAGE" as const,
+        const primary = result.paths.find((src) => !isProductVideo(src));
+        const items: Media[] = result.paths.map((src) => ({
+          src, alt: name, kind: isProductVideo(src) ? "VIDEO" : "IMAGE",
+          ...(src === primary ? { photoColor: analyzedColor, themeColor } : {}),
         }));
         await db.saveProduct({
           slug, name, description, categorySlug, published, media: items,
-          features: features.split(/\r?\n/).map((feature) => feature.trim()).filter(Boolean),
+          features: lines(features),
         });
         savedMedia = result.paths;
+        photoColor = primary ? analyzedColor : undefined;
         break;
       }
       case "offers": {
@@ -85,15 +98,29 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "campaigns": {
-        const { offerId, slug, published } = data.data;
-        const config = campaignSchema.parse(data.data);
-        if (!(await db.saveCampaign(randomUUID(), offerId, slug, config, published))) {
-          return { message: "L’offre sélectionnée est introuvable." };
+        const { recordId, offerId, slug, published, campaignMedia, video, title, details, benefits } = data.data;
+        const theme = Object.fromEntries(themeKeys.flatMap((key) => {
+          const value = formData.get(`theme-${key}`);
+          return typeof value === "string" && value.trim() ? [[key, value.trim()]] : [];
+        }));
+        const parsed = campaignSchema.safeParse({ ...data.data, theme, details: details || undefined, benefits: lines(benefits) });
+        if (!parsed.success) return { message: "Vérifiez les couleurs hexadécimales et les détails de la campagne." };
+        const result = await saveCatalogMedia(campaignMedia, formData);
+        if ("message" in result) return result;
+        const media: Media[] = result.paths.map((src) => ({ src, alt: title, kind: isProductVideo(src) ? "VIDEO" : "IMAGE" }));
+        if (video) media.push({ src: video, alt: title, kind: "VIDEO" });
+        const config = { ...parsed.data, media };
+        if (!(await db.saveCampaign(recordId ?? randomUUID(), offerId, slug, config, published, Boolean(recordId)))) {
+          return { message: "L’offre est introuvable ou ce slug est déjà utilisé dans ce pays." };
         }
+        savedMedia = result.paths;
         break;
       }
     }
   } catch (error) {
+    if (error instanceof Error && /UNIQUE constraint failed: campaigns\.offerId/i.test(error.message)) {
+      return { message: "Appliquez la migration D1 des campagnes multiples pour ajouter une deuxième page à cette offre." };
+    }
     if (error instanceof Error && /(?:UNIQUE|FOREIGN KEY) constraint failed/i.test(error.message)) {
       return { message: "Un identifiant est déjà utilisé ou une référence est introuvable." };
     }
@@ -101,5 +128,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   }
   revalidatePath("/admin");
   revalidatePath("/[country]", "layout");
-  return { message: "Modifications enregistrées.", success: true, media: savedMedia };
+  revalidatePath("/[country]/products/[slug]", "page");
+  revalidatePath("/[country]/landing/[slug]", "page");
+  return { message: "Modifications enregistrées.", success: true, media: savedMedia, photoColor };
 }

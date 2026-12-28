@@ -35,6 +35,26 @@ Ouvrir [la boutique locale](http://localhost:8787/ci) ou [l’administration loc
 
 Dans l’admin, créer une catégorie, un produit et une offre pour un pays actif. Une offre disponible associée à un produit publié et à un partenaire actif s’affiche dans le catalogue de ce pays.
 
+## Fiches produit et pages de campagne
+
+1. Dans **Produits**, renseigner le nom, la description et les caractéristiques, puis importer une photo. Le bouton **Choisir comme principale** fixe le visuel utilisé pour la palette. Les pixels au bord de la photo servent à estimer le fond et la couleur retenue est enregistrée avec le média au moment de la sauvegarde.
+2. Publier le produit et activer son offre dans le pays voulu. La fiche standard se trouve sous `/{pays}/products/{slug-produit}`. Elle présente le prix, les détails et le formulaire de simulation. Le prix total suit la quantité sélectionnée.
+3. Pour une publicité, créer une page dans **Pages de campagne** avec l’offre, un slug distinct, un titre et un texte adaptés à la création publicitaire. La campagne publiée se trouve sous `/{pays}/landing/{slug-campagne}`. Laisser les photos vides pour utiliser la galerie du produit. Ajouter un lien HTTPS direct vers une vidéo MP4 ou WebM pour une démonstration vidéo.
+
+Tant qu’une campagne est publiée pour l’offre d’un produit, l’adresse du produit redirige vers sa page de campagne en conservant les paramètres de la publicité. Dépublier la dernière campagne de cette offre rétablit sa fiche standard sur fond blanc. Si plusieurs campagnes sont publiées, le catalogue utilise celle dont le slug correspond au produit, ou le premier slug par ordre alphabétique. Chaque publicité peut utiliser directement l’adresse de sa propre campagne.
+
+Les deux pages partagent la présentation du produit, les points forts renseignés, le récapitulatif, le formulaire de commande et les suggestions du catalogue.
+
+Les campagnes partent des couleurs de la photo principale, avec une palette de secours par catégorie. Le champ **Teinte par défaut des campagnes** du produit permet de fixer une teinte hexadécimale. Dans **Couleurs de la campagne**, renseigner les valeurs propres à chaque publicité. Le contraste du texte est ajusté lorsque nécessaire. Les mises en page, les photos, les avantages, le texte du bouton, l’ordre des sections sur mobile et l’animation se règlent par campagne.
+
+La migration `0002_multiple_campaigns.sql` conserve les campagnes existantes et permet plusieurs slugs pour une même offre. Appliquer les migrations D1 avant de créer une deuxième campagne sur une offre. Les liens UTM continuent à fonctionner dans les simulations avec le consentement prévu dans le formulaire.
+
+## Référencement
+
+Le domaine canonique est `https://dailyshopafrica.store`. Après le déploiement, vérifier ce domaine dans Google Search Console et y soumettre `https://dailyshopafrica.store/sitemap.xml`. Le sitemap liste les pages des offres disponibles dans D1, leur catalogue et leurs catégories, avec la campagne principale quand elle remplace la fiche produit.
+
+Les résultats de recherche interne, les variantes de tri, les campagnes secondaires, les pages de commande et les textes provisoires sont exclus de l’indexation. Les fiches décrivent le produit avec ses images en JSON-LD. Les données d’achat enrichies seront à ajouter quand les offres seront réellement ouvertes à la commande.
+
 ## Mettre en service la base de production
 
 1. Dans Cloudflare, créer la base D1 `dailyshopafrica`. Déclarer la liaison `DB` dans la section principale de `wrangler.jsonc` avec son identifiant.

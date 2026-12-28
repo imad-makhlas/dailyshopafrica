@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { saveAdminRecord, type AdminState } from "@/admin/actions";
 import { PhotoField, type AdminPhoto } from "@/admin/photo-field";
+import { readPhotoColor } from "@/admin/product-photo-color";
 import { Button } from "@/components/ui/button";
+import { isProductVideo } from "@/domain/product-photos";
 
 export type AdminField = {
   name: string;
@@ -14,11 +16,14 @@ export type AdminField = {
   locked?: boolean;
   optional?: boolean;
   singlePhoto?: boolean;
+  photoColor?: string;
+  themeOption?: boolean;
+  placeholder?: string;
 };
 
 const initialState: AdminState = {};
 
-export function AdminForm({ section, fields }: { section: string; fields: AdminField[] }) {
+export function AdminForm({ section, fields, recordId }: { section: string; fields: AdminField[]; recordId?: string }) {
   const mediaField = fields.find(({ type }) => type === "media");
   const [photos, setPhotos] = useState<AdminPhoto[]>(() => {
     const value = mediaField?.value;
@@ -32,6 +37,17 @@ export function AdminForm({ section, fields }: { section: string; fields: AdminF
       return token;
     });
     data.set(mediaField.name, paths.join("\n"));
+    if (section === "products") {
+      const primary = photos.find(({ src }) => !isProductVideo(src));
+      if (primary) {
+        const previousPrimary = previous.media?.find((src) => !isProductVideo(src));
+        const originalPrimary = String(mediaField.value ?? "").split("\n").find((src) => !isProductVideo(src));
+        const previousColor = primary.src === previousPrimary ? previous.photoColor : undefined;
+        const originalColor = primary.src === originalPrimary ? mediaField.photoColor : undefined;
+        const color = previousColor ?? originalColor ?? await readPhotoColor(primary);
+        if (color) data.set("photoColor", color);
+      }
+    }
     const result = await saveAdminRecord(previous, data);
     if (result.media) {
       photos.forEach(({ src, file }) => { if (file) URL.revokeObjectURL(src); });
@@ -39,9 +55,7 @@ export function AdminForm({ section, fields }: { section: string; fields: AdminF
     }
     return result;
   }, initialState);
-  return <form className="admin-form" action={action}>
-    <input type="hidden" name="section" value={section} />
-    {fields.map(({ name, label, type, options, value, locked, optional, singlePhoto }) => {
+  const renderField = ({ name, label, type, options, value, locked, optional, singlePhoto, placeholder }: AdminField) => {
       if (type === "media") return <PhotoField key={name} label={label} photos={photos} onChange={setPhotos} pending={pending} single={singlePhoto} />;
       if (type === "checkbox") return <label className="admin-checkbox" key={name}><input type="checkbox" name={name} defaultChecked={value === true} />{label}</label>;
       const defaultValue = typeof value === "boolean" ? undefined : value;
@@ -49,10 +63,20 @@ export function AdminForm({ section, fields }: { section: string; fields: AdminF
         {options ? <select name={name} required={!optional} defaultValue={defaultValue}>
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select> : type === "textarea"
-          ? <textarea name={name} defaultValue={defaultValue} required={!optional} />
-          : <input name={name} type={type ?? "text"} defaultValue={defaultValue} readOnly={locked} required={!optional} />}
+          ? <textarea name={name} defaultValue={defaultValue} required={!optional} placeholder={placeholder} />
+          : <input name={name} type={type ?? "text"} defaultValue={defaultValue} readOnly={locked} required={!optional} placeholder={placeholder} />}
       </label>;
-    })}
+  };
+  const themeOptions = fields.filter(({ themeOption }) => themeOption);
+  return <form className="admin-form" action={action}>
+    <input type="hidden" name="section" value={section} />
+    {recordId && <input type="hidden" name="recordId" value={recordId} />}
+    {fields.filter(({ themeOption }) => !themeOption).map(renderField)}
+    {themeOptions.length > 0 && <details className="admin-field-wide">
+      <summary>Couleurs de la campagne</summary>
+      <p className="muted mt-2 text-sm">Les champs vides reprennent les couleurs du produit.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">{themeOptions.map(renderField)}</div>
+    </details>}
     <div className="admin-form-footer">
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer"}</Button>
       {state.message && <p className={state.success ? "text-brand" : "form-error"} role="status">{state.message}</p>}

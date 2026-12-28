@@ -1,6 +1,7 @@
 import "server-only";
 import type { AdminField } from "@/admin/form";
 import { campaignSchema, providerKeys } from "@/domain/catalog";
+import { themeKeys } from "@/domain/product-theme";
 import { adminCatalog } from "@/admin/catalog-db";
 
 export const adminSections = {
@@ -16,6 +17,11 @@ type Editor = {
   missingDependency?: { title: string; message: string; section: AdminSection; action: string };
 };
 const option = (value: string, label: string = value) => ({ value, label });
+const themeLabels = {
+  primary: "Couleur principale", secondary: "Couleur secondaire", accent: "Accent", background: "Fond",
+  surface: "Surface du formulaire", foreground: "Texte", button: "Bouton", border: "Bordures",
+  gradientStart: "Dégradé · début", gradientEnd: "Dégradé · fin", hover: "Survol du bouton",
+};
 
 export async function getEditor(section: AdminSection, id: string): Promise<Editor> {
   const db = adminCatalog();
@@ -26,6 +32,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
         db.listCategories(),
       ]);
       const row = records.find(({ slug }) => slug === id);
+      const primary = row?.media.find(({ kind }) => kind === "IMAGE");
       return {
         records: records.map(({ slug, name }) => option(slug, name)),
         missingDependency: categories.length ? undefined : {
@@ -38,7 +45,8 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
           { name: "categorySlug", label: "Catégorie", value: row?.categorySlug, options: categories.map(({ slug, name }) => option(slug, name)) },
           { name: "description", label: "Description", type: "textarea", value: row?.description },
           { name: "features", label: "Caractéristiques (une par ligne)", type: "textarea", value: row?.features.join("\n"), optional: true },
-          { name: "media", label: "Photos du produit", type: "media", value: row?.media.map(({ src }) => src).join("\n"), optional: true },
+          { name: "media", label: "Photos du produit", type: "media", value: row?.media.map(({ src }) => src).join("\n"), photoColor: primary?.photoColor, optional: true },
+          { name: "themeColor", label: "Teinte par défaut des campagnes (facultatif)", value: primary?.themeColor, placeholder: "Automatique ou #17382B", optional: true },
           { name: "published", label: "Publié", type: "checkbox", value: row?.published },
         ],
       };
@@ -112,6 +120,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
       const config = campaignSchema.safeParse(row?.config).data;
+      const overrides = { background: config?.background, foreground: config?.foreground, ...config?.theme };
       return {
         records: records.map((entry) => option(entry.id, `${entry.slug} · ${entry.marketCode.toUpperCase()}`)),
         missingDependency: offers.length ? undefined : {
@@ -123,11 +132,21 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
           { name: "slug", label: "Slug de campagne", value: row?.slug },
           { name: "layout", label: "Mise en page", value: config?.layout, options: [option("EDITORIAL", "Éditoriale"), option("FEATURE", "Produit")] },
           { name: "title", label: "Titre", value: config?.title },
+          { name: "subtitle", label: "Sous-titre", value: config?.subtitle, optional: true },
           { name: "intro", label: "Texte d’introduction", value: config?.intro, type: "textarea" },
           { name: "actionLabel", label: "Texte du bouton", value: config?.actionLabel },
           { name: "font", label: "Police", value: config?.font, options: [option("SANS", "Inter"), option("SERIF", "Georgia")] },
-          { name: "background", label: "Fond", type: "color", value: config?.background ?? "#efe3d3" },
-          { name: "foreground", label: "Texte", type: "color", value: config?.foreground ?? "#392a21" },
+          { name: "campaignMedia", label: "Photos propres à la campagne", type: "media", optional: true,
+            value: config?.media?.filter(({ kind }) => kind === "IMAGE").map(({ src }) => src).join("\n") },
+          { name: "video", label: "Lien vidéo MP4 ou WebM", value: config?.media?.find(({ kind }) => kind === "VIDEO")?.src, optional: true },
+          { name: "details", label: "Détails propres à la campagne", type: "textarea", value: config?.details, optional: true },
+          { name: "benefits", label: "Avantages propres à la campagne (un par ligne)", type: "textarea",
+            value: config?.benefits?.join("\n"), placeholder: "Titre | Précision facultative", optional: true },
+          { name: "mobileOrder", label: "Première section sur mobile", value: config?.mobileOrder ?? "DETAILS", options: [option("DETAILS", "Détails du produit"), option("ORDER", "Formulaire")] },
+          { name: "motion", label: "Animer l’entrée du visuel", type: "checkbox", value: config?.motion },
+          ...themeKeys.map((key) => ({
+            name: `theme-${key}`, label: themeLabels[key], value: overrides[key], placeholder: "#123456", optional: true, themeOption: true,
+          })),
           { name: "published", label: "Publiée", type: "checkbox", value: row?.published },
         ],
       };

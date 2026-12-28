@@ -12,6 +12,9 @@ export function readAttribution(read: (key: string) => unknown): Attribution {
   return attribution;
 }
 
+export const maxOrderQuantity = 5;
+export const orderQuantitySchema = z.coerce.number().int().min(1).max(maxOrderQuantity);
+
 export const checkoutSchema = z.object({
   reference: z.uuid(),
   name: z.string().trim().min(2).max(100),
@@ -20,7 +23,7 @@ export const checkoutSchema = z.object({
     return length >= 8 && length <= 15;
   }),
   city: z.string().trim().min(2).max(100),
-  quantity: z.coerce.number().int().min(1).max(5),
+  quantity: orderQuantitySchema,
 });
 
 export type OrderFormState = { message?: string };

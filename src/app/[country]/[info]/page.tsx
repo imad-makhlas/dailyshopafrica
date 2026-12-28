@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumb } from "@/components/storefront/catalog-view";
 import { requireMarket } from "@/data/storefront";
+import { noIndex } from "@/domain/seo";
 
 const titles = {
   support: "Aide & livraison",
@@ -18,7 +19,7 @@ function getTitle(page: string) {
 
 export async function generateMetadata({ params }: PageProps<"/[country]/[info]">): Promise<Metadata> {
   const { country, info } = await params;
-  return { title: getTitle(info), alternates: { canonical: `/${country}/${info}` } };
+  return { title: getTitle(info), alternates: { canonical: `/${country}/${info}` }, robots: noIndex };
 }
 
 export default async function InfoPage({ params }: PageProps<"/[country]/[info]">) {

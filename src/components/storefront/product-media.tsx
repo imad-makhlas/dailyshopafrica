@@ -1,11 +1,32 @@
-import Image from "next/image";
-import type { Product } from "@/domain/catalog";
+"use client";
 
-export function ProductMedia({ product }: { product: Product }) {
-  return <div className="detail-gallery">
-    {product.media.map((item, index) => item.kind === "IMAGE"
-      ? <div className="detail-image" key={item.src}><Image src={item.src} alt={item.alt} fill preload={index === 0} sizes="(max-width: 720px) 94vw, 46vw" /></div>
-      : <video key={item.src} controls preload="none" aria-label={item.alt} src={item.src} />)}
-    {product.media.length === 0 && <div className="detail-image">Photo à venir</div>}
+import Image from "next/image";
+import { useState } from "react";
+import { Image as ImageIcon, ImageOff, Play } from "lucide-react";
+import type { Media } from "@/domain/catalog";
+import styles from "./product-presentation.module.css";
+
+export function ProductMedia({ media }: { media: Media[] }) {
+  const firstImage = media.find(({ kind }) => kind === "IMAGE");
+  const initial = firstImage ?? media[0];
+  const [selected, setSelected] = useState<string>();
+  const [failed, setFailed] = useState<string>();
+  const item = media.find(({ src }) => src === selected) ?? initial;
+  return <div className={styles.gallery}>
+    <div className={styles.mediaStage}>
+      {!item || item.src === failed ? <div className={styles.mediaEmpty}><ImageOff size={26} aria-hidden /> Photo indisponible</div>
+        : item.kind === "IMAGE" ? <Image key={item.src} src={item.src} alt={item.alt} fill preload={!selected}
+          sizes="(max-width: 740px) 94vw, (max-width: 1200px) 50vw, 590px" onError={() => setFailed(item.src)} />
+          : <video key={item.src} controls playsInline preload="none" aria-label={item.alt} src={item.src} />}
+    </div>
+    {media.length > 1 && <ul className={styles.mediaChoices} aria-label="Galerie du produit">
+      {media.map((entry, index) => <li key={entry.src}>
+        <button type="button"
+          aria-pressed={entry.src === item?.src} onClick={() => { setSelected(entry.src); setFailed(undefined); }}>
+          {entry.kind === "IMAGE" ? <ImageIcon size={15} aria-hidden /> : <Play size={15} aria-hidden />}
+          {entry.kind === "IMAGE" ? `Photo ${index + 1}` : "Vidéo"}
+        </button>
+      </li>)}
+    </ul>}
   </div>;
 }

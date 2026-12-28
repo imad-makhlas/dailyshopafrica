@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { extractProductColor, productPalette } from "../src/domain/product-theme";
 
 test("homepage, market selector and accent-insensitive search", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -75,25 +76,86 @@ test("mobile storefront fits the viewport and navigates to a product", async ({ 
   await page.getByRole("link", { name: "Explorer la boutique" }).click();
   await expect(page).toHaveURL(/\/ci\/products$/);
   await page.getByRole("link", { name: /Casque sans fil Studio/ }).click();
-  await expect(page).toHaveURL(/\/ci\/products\/casque-studio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Casque sans fil Studio");
-  await expect(page.getByRole("link", { name: "Simuler une commande" })).toBeVisible();
+  await expect(page).toHaveURL(/\/ci\/landing\/casque-studio$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
+  await expect(page.getByRole("link", { name: "Essayer le formulaire" })).toBeVisible();
 });
 
 test("distinct campaign layouts share validated mock checkout", async ({ page }) => {
   await page.goto("/ci/landing/lampe-aura", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".campaign-editorial")).toBeVisible();
-  await page.goto("/ci/landing/casque-studio?utm_source=demo&utm_campaign=studio", { waitUntil: "domcontentloaded" });
+  await page.goto("/ci/products/casque-studio?utm_source=demo&utm_campaign=studio", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(/\/ci\/landing\/casque-studio\?utm_source=demo&utm_campaign=studio$/);
   await expect(page.locator(".campaign-feature")).toBeVisible();
-  await page.getByLabel("Nom fictif").fill("Client Démo");
-  await page.getByLabel("Téléphone fictif").fill("abc");
+  await page.getByLabel("Nom complet").fill("Client Démo");
+  await page.getByLabel("Téléphone", { exact: true }).fill("abc");
   await page.getByLabel("Ville").fill("Abidjan");
-  await page.getByRole("button", { name: "Confirmer la simulation" }).click();
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
   await expect(page.locator(".order-form").getByRole("alert")).toContainText("8 à 15 chiffres");
-  await expect(page.getByLabel("Nom fictif")).toHaveValue("Client Démo");
-  await page.getByLabel("Téléphone fictif").fill("0100000000");
+  await expect(page.getByLabel("Nom complet")).toHaveValue("Client Démo");
+  await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
   await expect(page.getByLabel("Ville")).toHaveValue("Abidjan");
-  await page.getByRole("button", { name: "Confirmer la simulation" }).click();
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
   await expect(page).toHaveURL(/\/ci\/confirmation\?ref=/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Simulation terminée.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aperçu terminé.");
+});
+
+test("standard product pages share the landing layout on a white background across screen widths", async ({ page }) => {
+  await page.goto("/ci/products/enceinte-pocket");
+  const article = page.locator('article[data-layout="STANDARD"]');
+  await expect(article).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Côte d’Ivoire")).toBeVisible();
+  await expect(article.getByRole("list", { name: "Points forts" }).getByText("Format compact")).toBeVisible();
+  await expect(article.getByRole("region", { name: "Les détails" }).getByRole("heading", { name: "Enceinte Bluetooth Pocket" })).toBeVisible();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.getByRole("link", { name: "Commander", exact: true })).toHaveAttribute("href", "#commande");
+    await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  }
+  await page.getByRole("link", { name: "Commander", exact: true }).click();
+  await expect(page).toHaveURL(/#commande$/);
+  await expect(page.getByRole("group", { name: "Coordonnées de commande" }).locator("input")).toHaveCount(4);
+  const suggestions = page.getByRole("region", { name: "À découvrir aussi" });
+  await expect(suggestions.locator(".product-card")).toHaveCount(4);
+  await expect(suggestions.locator('a[href="/ci/products/enceinte-pocket"]')).toHaveCount(0);
+  const quantity = page.getByLabel("Quantité");
+  const total = page.locator("#commande output");
+  await quantity.fill("3");
+  await expect(total).toHaveText("44 700 FCFA");
+  await quantity.fill("6");
+  await expect(total).toHaveText("—");
+  await page.goto("/ci/products/gourde-isotherme");
+  await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.goto("/ci/landing/lampe-aura");
+  await expect(page.locator(".campaign-editorial")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
+test("product color extraction excludes the backdrop and campaign text stays legible", () => {
+  const width = 40;
+  const canvas = new Uint8ClampedArray(width * width * 4);
+  const colors = [
+    { color: [31, 86, 58], hex: "#1f563a" },
+    { color: [198, 130, 125], hex: "#c6827d" },
+    { color: [30, 55, 107], hex: "#1e376b" },
+    { color: [25, 25, 25], hex: "#191919" },
+  ];
+  const backgrounds = new Set<string>();
+  for (const sample of colors) {
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        const foreground = x > 11 && x < 29 && y > 7 && y < 33;
+        const lighting = Math.round(x * 1.7);
+        canvas.set([...(foreground ? sample.color : [245 - lighting, 235 - lighting, 225 - lighting]), 255], (y * width + x) * 4);
+      }
+    }
+    const color = extractProductColor(canvas, width, width);
+    expect(color).toBe(sample.hex);
+    backgrounds.add(productPalette("parfums", color).background);
+  }
+  expect(backgrounds.size).toBe(4);
+  expect(extractProductColor(new Uint8ClampedArray(canvas.length), width, width)).toBeUndefined();
+  expect(productPalette("parfums", undefined, {
+    background: "#171717", foreground: "#171717", button: "#ffffff",
+  })).toMatchObject({ foreground: "#ffffff", buttonText: "#000000" });
 });

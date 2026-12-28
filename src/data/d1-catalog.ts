@@ -10,19 +10,17 @@ const availableOffers = `
   JOIN products p ON p.slug = o.productSlug AND p.published = 1
   JOIN categories c ON c.slug = p.categorySlug
 `;
-const publishedCampaign = "LEFT JOIN campaigns l ON l.offerId = o.id AND l.published = 1";
 const listingFields = `
   o.id, o.price, o.popular, o.isNew, o.providerKey, o.externalId,
   p.slug, p.name, p.description, p.features, p.media,
-  c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage,
-  l.slug AS campaignSlug
+  c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage
 `;
 const position = "o.position, o.productSlug";
 
 type ListingRow = {
   id: string; price: number; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
   slug: string; name: string; description: string; features: string; media: string;
-  categorySlug: string; categoryName: string; categoryImage: string; campaignSlug: string | null;
+  categorySlug: string; categoryName: string; categoryImage: string;
 };
 
 function toListing(row: ListingRow): Listing {
@@ -33,7 +31,6 @@ function toListing(row: ListingRow): Listing {
     },
     category: { slug: row.categorySlug, name: row.categoryName, image: row.categoryImage },
     price: row.price, popular: Boolean(row.popular), isNew: Boolean(row.isNew),
-    campaignSlug: row.campaignSlug ?? undefined,
     offer: { id: row.id, provider: row.providerKey, externalId: row.externalId },
   };
 }
@@ -56,7 +53,7 @@ export async function readCategories(code: string) {
 export async function readHomeListings(code: string) {
   const db = getD1();
   const [popular, arrivals] = await db.batch<ListingRow>(["popular", "isNew"].map((flag) => db.prepare(`
-    SELECT ${listingFields} ${availableOffers} ${publishedCampaign}
+    SELECT ${listingFields} ${availableOffers}
     WHERE o.marketCode = ? AND o.active = 1 AND o.${flag} = 1
     ORDER BY ${position} LIMIT 4
   `).bind(code)));
@@ -83,7 +80,7 @@ export async function readCatalogPage(code: string, filters: CatalogFilters) {
   const where = conditions.join(" AND ");
   const [page, count] = await db.batch<ListingRow | { total: number }>([
     db.prepare(`
-      SELECT ${listingFields} ${availableOffers} ${publishedCampaign} WHERE ${where}
+      SELECT ${listingFields} ${availableOffers} WHERE ${where}
       ORDER BY ${order[filters.sort]}, ${position} LIMIT ? OFFSET ?
     `).bind(...params, catalogPageSize, (filters.page - 1) * catalogPageSize),
     db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
@@ -96,10 +93,40 @@ export async function readCatalogPage(code: string, filters: CatalogFilters) {
 
 export async function readListing(code: string, slug: string) {
   const row = await getD1().prepare(`
-    SELECT ${listingFields} ${availableOffers} ${publishedCampaign}
+    SELECT ${listingFields} ${availableOffers}
     WHERE o.marketCode = ? AND o.active = 1 AND o.productSlug = ?
   `).bind(code, slug).first<ListingRow>();
   return row ? toListing(row) : undefined;
+}
+
+export async function readProductSuggestions(code: string, productSlug: string, categorySlug: string) {
+  const { results } = await getD1().prepare(`
+    SELECT ${listingFields} ${availableOffers}
+    WHERE o.marketCode = ? AND o.active = 1 AND p.slug <> ?
+    ORDER BY o.isNew DESC, (p.categorySlug = ?) DESC, ${position}
+    LIMIT 4
+  `).bind(code, productSlug, categorySlug).all<ListingRow>();
+  return results.map(toListing);
+}
+
+export async function readPublishedCampaigns(code: string, offerId: string, productSlug: string) {
+  const { results } = await getD1().prepare(`
+    SELECT slug, config FROM campaigns
+    WHERE marketCode = ? AND offerId = ? AND published = 1
+    ORDER BY (slug = ?) DESC, slug
+  `).bind(code, offerId, productSlug).all<{ slug: string; config: string }>();
+  return results;
+}
+
+export async function readSitemapListings() {
+  const { results } = await getD1().prepare(`
+    SELECT o.marketCode, p.slug AS productSlug, p.categorySlug, l.slug AS campaignSlug, l.config
+    ${availableOffers}
+    LEFT JOIN campaigns l ON l.offerId = o.id AND l.marketCode = o.marketCode AND l.published = 1
+    WHERE o.active = 1
+    ORDER BY o.marketCode, p.slug, (l.slug = p.slug) DESC, l.slug
+  `).all<{ marketCode: string; productSlug: string; categorySlug: string; campaignSlug: string | null; config: string | null }>();
+  return results;
 }
 
 export async function readCampaign(code: string, slug: string) {

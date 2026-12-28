@@ -3,9 +3,9 @@ import { ArrowDownRight, ChevronDown, Globe2, Headphones, MapPin, Search, Shoppi
 import type { Category } from "@/domain/catalog";
 import { upcomingMarkets, type Market } from "@/domain/markets";
 
-function Wordmark({ href }: { href: string }) {
+function Wordmark({ href, showIcon = true }: { href: string; showIcon?: boolean }) {
   return <Link className="wordmark" href={href} aria-label="DailyShop Africa, accueil">
-    <span className="wordmark-icon"><ShoppingBag size={20} strokeWidth={1.75} aria-hidden /></span>
+    {showIcon && <span className="wordmark-icon"><ShoppingBag size={20} strokeWidth={1.75} aria-hidden /></span>}
     <span>DailyShop<span className="wordmark-africa"> Africa</span></span>
   </Link>;
 }
@@ -14,11 +14,27 @@ function MarketFlag({ code }: { code: string }) {
   return code === "ci" ? <span className="flag-ci" aria-hidden /> : <Globe2 size={16} aria-hidden />;
 }
 
+export function ProductPageHeader({ market }: { market: Market }) {
+  return <header className="product-page-header">
+    <a className="skip-link" href="#contenu">Aller au contenu</a>
+    <div className="product-page-shell product-page-header-inner">
+      <Wordmark href={`/${market.code}`} showIcon={false} />
+      <span className="product-page-market"><MarketFlag code={market.code} /> {market.name}</span>
+    </div>
+  </header>;
+}
+
+export function ProductPageFooter({ market }: { market: Market }) {
+  return <footer className="product-page-footer">
+    <p className="product-page-shell">© {new Date().getFullYear()} DailyShop Africa · <Link href={`/${market.code}/privacy`}>Confidentialité</Link></p>
+  </footer>;
+}
+
 export function StoreHeader({ market, markets, categories }: { market: Market; markets: Market[]; categories: Category[] }) {
   const base = `/${market.code}`;
   return <header className="site-header">
     <a className="skip-link" href="#contenu">Aller au contenu</a>
-    <div className="market-bar"><MapPin size={13} strokeWidth={1.8} aria-hidden /> {market.name}<span aria-hidden>·</span> Boutique de démonstration</div>
+    <div className="market-bar"><MapPin size={13} strokeWidth={1.8} aria-hidden /> {market.name}</div>
     <div className="container-shell header-main">
       <Wordmark href={base} />
       <form className="header-search" action={base + "/products"} role="search" aria-label="Recherche dans la boutique">

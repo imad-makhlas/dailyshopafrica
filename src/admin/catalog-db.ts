@@ -101,11 +101,15 @@ export function adminCatalog() {
           popular = excluded.popular, isNew = excluded.isNew
       `).bind(id, marketCode, productSlug, providerKey, externalId, price, Number(active), Number(popular), Number(isNew)).run();
     },
-    async saveCampaign(id: string, offerId: string, slug: string, config: Campaign, published: boolean) {
-      const result = await db.prepare(`
+    async saveCampaign(id: string, offerId: string, slug: string, config: Campaign, published: boolean, editing: boolean) {
+      const result = editing
+        ? await db.prepare(`
+          UPDATE campaigns SET slug = ?, config = ?, published = ? WHERE id = ? AND offerId = ?
+        `).bind(slug, JSON.stringify(config), Number(published), id, offerId).run()
+        : await db.prepare(`
         INSERT INTO campaigns (id, offerId, marketCode, slug, config, published)
         SELECT ?, id, marketCode, ?, ?, ? FROM offers WHERE id = ?
-        ON CONFLICT(offerId) DO UPDATE SET slug = excluded.slug, config = excluded.config, published = excluded.published
+        ON CONFLICT(marketCode, slug) DO NOTHING
       `).bind(id, slug, JSON.stringify(config), Number(published), offerId).run();
       return result.meta.changes > 0;
     },

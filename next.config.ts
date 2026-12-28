@@ -14,6 +14,10 @@ const config: NextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
+    }, {
+      source: "/:path*",
+      missing: [{ type: "host", value: "dailyshopafrica\\.store" }],
+      headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
     }];
   },
 };

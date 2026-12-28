@@ -3,12 +3,23 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { CategoryCard, ProductCard } from "@/components/storefront/cards";
+import { StructuredData } from "@/components/storefront/structured-data";
 import { buttonClass } from "@/components/ui/button";
 import { getHomeListings, getMarketCategories, requireMarket } from "@/data/storefront";
+import { publicMetadata, siteOrigin } from "@/domain/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[country]">): Promise<Metadata> {
-  const market = await requireMarket((await params).country);
-  return { title: `Les essentiels du quotidien en ${market.name}`, alternates: { canonical: `/${market.code}` } };
+  const { country } = await params;
+  const [market, categories] = await Promise.all([requireMarket(country), getMarketCategories(country)]);
+  const selection = categories.map(({ name }) => name).join(", ");
+  return publicMetadata({
+    title: `Sélection de produits – ${market.name}`,
+    description: selection ? `Découvrez la sélection DailyShop Africa pour ${market.name}. ${selection}. Consultez les nouveautés et les fiches produit.`
+      : `Découvrez les produits et nouveautés de DailyShop Africa pour ${market.name}.`,
+    path: `/${market.code}`,
+    locale: market.locale,
+    images: [{ src: "/images/hero.webp", alt: "La sélection DailyShop Africa", kind: "IMAGE" }],
+  });
 }
 
 export default async function Home({ params }: PageProps<"/[country]">) {
@@ -19,6 +30,7 @@ export default async function Home({ params }: PageProps<"/[country]">) {
   const base = `/${country}`;
 
   return <>
+    {country === "ci" && <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />}
     <div className="container-shell home">
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">

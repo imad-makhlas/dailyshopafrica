@@ -1,0 +1,35 @@
+.form { width: 100%; max-width: 500px; gap: 13px; }
+.previewNote { font-size: .875rem; opacity: .82; }
+.fields { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; }
+.fields :global(.field) { color: inherit; }
+.fields :global(.field) input:not([type="checkbox"], [type="radio"]) {
+  min-width: 0; min-height: 45px; font-size: 16px;
+  background: var(--product-surface, white); color: inherit; border-color: var(--product-border, var(--line));
+}
+.fields input::placeholder { color: inherit; opacity: .65; }
+.fields input:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.lastRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(92px, .35fr); gap: 11px; }
+.prices { display: grid; gap: 6px; padding: 12px 0 4px; border-top: 1px solid var(--product-border, var(--line)); font-variant-numeric: tabular-nums; }
+.prices > div { display: flex; justify-content: space-between; gap: 9px; }
+.prices > div:first-child { font-size: .86rem; }
+.prices > div:last-child { font-size: 1rem; font-weight: 700; }
+.consent { display: flex; align-items: flex-start; gap: 8px; font-size: .8rem; line-height: 1.45; }
+.consent input { margin-top: 3px; flex: none; }
+.form :global(.form-error) { color: var(--product-surfaceText, #a12723); border-inline-start: 2px solid currentColor; padding-inline-start: 8px; }
+.form .submit {
+  width: 100%; min-height: 49px; justify-content: center; justify-self: stretch;
+  background: var(--product-button, var(--ink)); color: var(--product-buttonText, white);
+  border-color: var(--product-button, var(--ink));
+}
+.form .submit:hover { background: var(--product-hover, var(--ink)); color: var(--product-hoverText, white); }
+.form[data-embedded] { max-width: none; gap: 10px; margin-top: 24px; }
+.form[data-embedded] .fields, .form[data-embedded] .lastRow { gap: 14px; }
+.form[data-embedded] .lastRow { grid-template-columns: minmax(0, 1fr); }
+.form[data-embedded] .fields :global(.field) { font-size: .975rem; font-weight: 650; }
+.form[data-embedded] .fields :global(.field) input { min-height: 49px; font-weight: 400; }
+.form[data-embedded] .prices { padding-block: 10px 0; }
+.form[data-embedded] .prices > div { align-items: baseline; }
+.form[data-embedded] .prices dt { color: #50655e; font-weight: 400; }
+.form[data-embedded] .prices output { font-size: clamp(1.28rem, 1.85vw, 1.65rem); }
+.form[data-embedded] .submit { position: relative; min-height: 59px; padding-inline: 44px; font-weight: 700; font-size: 1.05rem; }
+.form[data-embedded] .submit svg { position: absolute; inset-inline-end: 20px; }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { getCatalogPage } from "@/data/storefront";
 import { catalogPageSize, filtersSchema, type Category } from "@/domain/catalog";
@@ -34,13 +35,16 @@ export async function CatalogView({ market, categories, search, category }: {
   const filters = filtersSchema.parse({ ...search, category: category ?? search.category });
   const { listings, total } = await getCatalogPage(market.code, filters);
   const pageCount = Math.ceil(total / catalogPageSize);
+  if (filters.page > Math.max(1, pageCount)) notFound();
   const heading = current?.name ?? "Tous les produits";
   const action = current ? `${base}/categories/${current.slug}` : base + "/products";
   function pageUrl(page: number) {
-    const query = new URLSearchParams({ sort: filters.sort, page: String(page) });
+    const query = new URLSearchParams();
+    if (filters.sort !== "featured") query.set("sort", filters.sort);
+    if (page > 1) query.set("page", String(page));
     if (filters.q) query.set("q", filters.q);
     if (filters.category && !current) query.set("category", filters.category);
-    return `${action}?${query}`;
+    return query.size ? `${action}?${query}` : action;
   }
   return <div className="container-shell content-page">
     <Breadcrumb links={[{ href: base, label: "Accueil" }]} current={heading} />
@@ -65,9 +69,9 @@ export async function CatalogView({ market, categories, search, category }: {
     <p className="muted results-count">{total} produit{total === 1 ? "" : "s"}</p>
     {listings.length ? <div className="card-grid">{listings.map((listing) =>
       <ProductCard market={market} listing={listing} key={listing.product.slug} />)}</div> :
-      <div className="empty-state"><p>{total ? "Cette page ne contient aucun produit." : "Aucun produit ne correspond à ces filtres."}</p>
-        <Link className="text-link" href={total ? pageUrl(1) : action}>{total ? "Revenir à la première page" : "Effacer les filtres"}</Link></div>}
-    {pageCount > 1 && filters.page <= pageCount && <nav className="mt-7 flex flex-wrap items-center justify-center gap-4" aria-label="Pagination">
+      <div className="empty-state"><p>Aucun produit ne correspond à ces filtres.</p>
+        <Link className="text-link" href={action}>Effacer les filtres</Link></div>}
+    {pageCount > 1 && <nav className="mt-7 flex flex-wrap items-center justify-center gap-4" aria-label="Pagination">
       {filters.page > 1 && <Link className="text-link" href={pageUrl(filters.page - 1)}><ChevronLeft size={16} aria-hidden /> Précédent</Link>}
       <span className="muted text-sm">Page {filters.page} sur {pageCount}</span>
       {filters.page < pageCount && <Link className="text-link" href={pageUrl(filters.page + 1)}>Suivant <ChevronRight size={16} aria-hidden /></Link>}

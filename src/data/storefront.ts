@@ -1,10 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters } from "@/domain/catalog";
+import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters, type Listing } from "@/domain/catalog";
 import { demoMarket, type Market } from "@/domain/markets";
 import { usesD1 } from "./d1";
-import { readCampaign, readCatalogPage, readCategories, readHomeListings, readListing, readMarkets } from "./d1-catalog";
+import { readCampaign, readCatalogPage, readCategories, readHomeListings, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
 
 function localListings(code: string) {
@@ -42,6 +42,45 @@ export async function getCatalogPage(code: string, filters: CatalogFilters) {
 export const getListing = cache(async (code: string, slug: string) => {
   return usesD1() ? readListing(code, slug) : localListings(code).find(({ product }) => product.slug === slug);
 });
+
+function parseCampaignConfig(config: string) {
+  return campaignSchema.safeParse(JSON.parse(config));
+}
+
+export const getPublishedCampaignSlug = cache(async (code: string, listing: Listing) => {
+  if (!usesD1()) {
+    const slug = listing.campaignSlug;
+    return slug && demoCampaigns[slug] ? slug : undefined;
+  }
+  const campaigns = await readPublishedCampaigns(code, listing.offer.id, listing.product.slug);
+  return campaigns.find(({ config }) => parseCampaignConfig(config).success)?.slug;
+});
+
+export async function getSitemapPaths() {
+  if (!usesD1()) return [];
+  const paths = new Set<string>();
+  const products = new Map<string, string>();
+  for (const { marketCode, productSlug, categorySlug, campaignSlug, config } of await readSitemapListings()) {
+    const base = `/${marketCode}`;
+    const productPath = `${base}/products/${encodeURIComponent(productSlug)}`;
+    paths.add(base);
+    paths.add(`${base}/products`);
+    paths.add(`${base}/categories/${encodeURIComponent(categorySlug)}`);
+    const campaignPath = campaignSlug && config && parseCampaignConfig(config).success
+      ? `${base}/landing/${encodeURIComponent(campaignSlug)}` : undefined;
+    const selected = products.get(productPath);
+    if (!selected || (selected === productPath && campaignPath)) products.set(productPath, campaignPath ?? productPath);
+  }
+  return [...paths, ...products.values()];
+}
+
+export async function getProductSuggestions(code: string, productSlug: string, categorySlug: string) {
+  if (usesD1()) return readProductSuggestions(code, productSlug, categorySlug);
+  return localListings(code).filter(({ product }) => product.slug !== productSlug)
+    .sort((a, b) => Number(b.isNew) - Number(a.isNew)
+      || Number(b.product.categorySlug === categorySlug) - Number(a.product.categorySlug === categorySlug))
+    .slice(0, 4);
+}
 
 export const getCampaign = cache(async (code: string, slug: string) => {
   if (!usesD1()) {

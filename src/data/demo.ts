@@ -39,11 +39,23 @@ const items: Item[] = [
     ["Affichage digital", "Bracelet réglable", "Boîtier rectangulaire"]],
 ];
 
+// These seeds were sampled from the bundled product photos at configuration time.
+const demoPhotoColors: Record<string, string> = {
+  "casque-studio": "#323232",
+  "gourde-isotherme": "#eae4db",
+  "lampe-aura": "#edd2b1",
+  "cabas-en-toile": "#e5d8c8",
+  "enceinte-pocket": "#2a2b17",
+  "housse-en-lin": "#b8a794",
+  "distributeur-ambre": "#8e4b06",
+  "montre-digitale": "#141414",
+};
+
 export const demoListings: Listing[] = items.map(([slug, name, categoryIndex, price, provider, description, features], index) => {
   const category = demoCategories[categoryIndex];
   return {
     product: { slug, name, description, categorySlug: category.slug, features,
-      media: [{ src: `/images/${slug}.webp`, alt: name, kind: "IMAGE" }],
+      media: [{ src: `/images/${slug}.webp`, alt: name, kind: "IMAGE", photoColor: demoPhotoColors[slug] }],
     },
     price, category, popular: index < 4, isNew: index >= 4,
     campaignSlug: slug === "casque-studio" || slug === "lampe-aura" ? slug : undefined,
