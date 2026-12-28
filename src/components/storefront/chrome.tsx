@@ -30,25 +30,28 @@ export function ProductPageFooter({ market }: { market: Market }) {
   </footer>;
 }
 
-export function StoreHeader({ market, markets, categories }: { market: Market; markets: Market[]; categories: Category[] }) {
-  const base = `/${market.code}`;
+export function StoreHeader({ market, markets, categories = [], search, searchCountry }: {
+  market?: Market; markets: Market[]; categories?: Category[]; search?: string; searchCountry?: string;
+}) {
+  const base = market ? `/${market.code}` : "";
   return <header className="site-header">
     <a className="skip-link" href="#contenu">Aller au contenu</a>
-    <div className="market-bar"><MapPin size={13} strokeWidth={1.8} aria-hidden /> {market.name}</div>
+    <div className="market-bar"><MapPin size={13} strokeWidth={1.8} aria-hidden /> {market?.name ?? "Tous les pays"}</div>
     <div className="container-shell header-main">
-      <Wordmark href={base} />
-      <form className="header-search" action={base + "/products"} role="search" aria-label="Recherche dans la boutique">
+      <Wordmark href={base || "/"} />
+      <form className="header-search" action={market ? base + "/products" : "/#produits"} role="search" aria-label="Recherche dans la boutique">
+        {searchCountry && <input type="hidden" name="country" value={searchCountry} />}
         <button aria-label="Lancer la recherche"><Search size={19} strokeWidth={1.7} aria-hidden /></button>
-        <input type="search" name="q" placeholder="Rechercher un produit…" maxLength={100} aria-label="Rechercher un produit" />
+        <input type="search" name="q" placeholder="Rechercher un produit…" maxLength={100} aria-label="Rechercher un produit" defaultValue={search} />
       </form>
       <div className="header-tools">
         <details className="market-picker">
-          <summary aria-label={`Choisir le pays, ${market.name} sélectionné`}>
-            <MarketFlag code={market.code} /><span className="market-picker-name">{market.name}</span><ChevronDown size={14} aria-hidden />
+          <summary aria-label={market ? `Choisir le pays, ${market.name} sélectionné` : "Choisir le pays"}>
+            {market ? <MarketFlag code={market.code} /> : <Globe2 size={16} aria-hidden />}<span className="market-picker-name">{market?.name ?? "Tous les pays"}</span><ChevronDown size={14} aria-hidden />
           </summary>
           <div className="market-menu">
             <p>Pays de livraison</p>
-            {markets.map((entry) => <Link key={entry.code} href={`/${entry.code}`} aria-current={entry.code === market.code ? "true" : undefined}>
+            {markets.map((entry) => <Link key={entry.code} href={`/${entry.code}`} aria-current={entry.code === market?.code ? "true" : undefined}>
               <MarketFlag code={entry.code} /> {entry.name}
             </Link>)}
             {upcomingMarkets.filter((entry) => !markets.some(({ code }) => code === entry.code)).map((entry) =>
@@ -56,14 +59,15 @@ export function StoreHeader({ market, markets, categories }: { market: Market; m
             <Link href="/">Tous les pays</Link>
           </div>
         </details>
-        <Link href={base + "/support"} className="header-help" aria-label="Aide et contact"><Headphones size={21} strokeWidth={1.65} aria-hidden /></Link>
+        <Link href={market ? base + "/support" : "/#pays"} className="header-help" aria-label={market ? "Aide et contact" : "Choisir un pays pour accéder à l’aide"}><Headphones size={21} strokeWidth={1.65} aria-hidden /></Link>
       </div>
     </div>
     <div className="header-nav-wrap">
       <nav className="container-shell header-nav" aria-label="Navigation principale">
-        <Link className="nav-main" href={base + "/products"}>Tous les produits</Link>
+        <Link className="nav-main" href={market ? base + "/products" : "/#produits"}>Tous les produits</Link>
+        {!market && <Link href="/#pays">Nos pays</Link>}
         {categories.map(({ slug, name }) => <Link key={slug} href={`${base}/categories/${slug}`}>{name}</Link>)}
-        <Link className="nav-new" href={base + "/products?sort=new"}>Nouveautés <ArrowDownRight size={14} aria-hidden /></Link>
+        <Link className="nav-new" href={market ? base + "/products?sort=new" : `/?sort=new${searchCountry ? `&country=${searchCountry}` : ""}#produits`}>Nouveautés <ArrowDownRight size={14} aria-hidden /></Link>
       </nav>
     </div>
   </header>;

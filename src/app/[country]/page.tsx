@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { CategoryCard, ProductCard } from "@/components/storefront/cards";
-import { buttonClass } from "@/components/ui/button";
+import { StoreHero } from "@/components/storefront/store-hero";
 import { getHomeListings, getMarketCategories, requireMarket } from "@/data/storefront";
 import { publicMetadata } from "@/domain/seo";
 
@@ -30,17 +29,7 @@ export default async function Home({ params }: PageProps<"/[country]">) {
 
   return <>
     <div className="container-shell home">
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="eyebrow">La sélection DailyShop</p>
-          <h1 id="hero-title">Les essentiels,<br />bien choisis.</h1>
-          <p className="hero-description">Maison, tech, beauté et lifestyle. Des objets utiles et soignés, pour chaque jour.</p>
-          <Link className={buttonClass()} href={base + "/products"}>Explorer la boutique <ArrowRight size={17} aria-hidden /></Link>
-        </div>
-        <div className="hero-image">
-          <Image src="/images/hero.webp" alt="Céramique et linge écru baignés de lumière naturelle" fill preload sizes="(max-width: 720px) 94vw, (max-width: 1440px) 56vw, 735px" />
-        </div>
-      </section>
+      <StoreHero href={base + "/products"} />
 
       <section className="home-section" aria-labelledby="categories">
         <div className="section-heading">

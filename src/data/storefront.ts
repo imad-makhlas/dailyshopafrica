@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters, type Listing } from "@/domain/catalog";
 import { demoMarket, type Market } from "@/domain/markets";
 import { usesD1 } from "./d1";
-import { readCampaign, readCatalogPage, readCategories, readHomeListings, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
+import { readCampaign, readCatalogPage, readCategories, readHomeListings, readInternationalCatalog, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
 
 function localListings(code: string) {
@@ -42,6 +42,16 @@ export async function getCatalogPage(code: string, filters: CatalogFilters) {
 export const getListing = cache(async (code: string, slug: string) => {
   return usesD1() ? readListing(code, slug) : localListings(code).find(({ product }) => product.slug === slug);
 });
+
+export async function getInternationalCatalog(filters: CatalogFilters, country?: string) {
+  if (usesD1()) return readInternationalCatalog(filters, country);
+  const listings = filterListings(localListings(country ?? demoMarket.code), filters);
+  const start = (filters.page - 1) * catalogPageSize;
+  return {
+    entries: listings.slice(start, start + catalogPageSize).map((listing) => ({ listing, market: demoMarket })),
+    total: listings.length,
+  };
+}
 
 function parseCampaignConfig(config: string) {
   return campaignSchema.safeParse(JSON.parse(config));

@@ -16,6 +16,10 @@ const listingFields = `
   c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage
 `;
 const position = "o.position, o.productSlug";
+const allSearchTermsMatch = `NOT EXISTS (
+  SELECT 1 FROM json_each(?) AS term
+  WHERE instr(p.searchText, term.value) = 0 AND instr(c.searchName, term.value) = 0
+)`;
 
 type ListingRow = {
   id: string; price: number; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
@@ -71,10 +75,7 @@ export async function readCatalogPage(code: string, filters: CatalogFilters) {
     params.push(filters.category);
   }
   if (terms.length) {
-    conditions.push(`NOT EXISTS (
-      SELECT 1 FROM json_each(?) AS term
-      WHERE instr(p.searchText, term.value) = 0 AND instr(c.searchName, term.value) = 0
-    )`);
+    conditions.push(allSearchTermsMatch);
     params.push(JSON.stringify(terms));
   }
   const where = conditions.join(" AND ");
@@ -97,6 +98,39 @@ export async function readListing(code: string, slug: string) {
     WHERE o.marketCode = ? AND o.active = 1 AND o.productSlug = ?
   `).bind(code, slug).first<ListingRow>();
   return row ? toListing(row) : undefined;
+}
+
+export async function readInternationalCatalog({ page, q, sort }: CatalogFilters, country?: string) {
+  const db = getD1();
+  const terms = searchTerms(q);
+  const conditions = ["o.active = 1"];
+  const params: string[] = [];
+  if (country) {
+    conditions.push("o.marketCode = ?");
+    params.push(country);
+  }
+  if (terms.length) {
+    conditions.push(allSearchTermsMatch);
+    params.push(JSON.stringify(terms));
+  }
+  const where = conditions.join(" AND ");
+  const order = sort === "new" ? "o.isNew DESC" : "o.popular DESC, o.isNew DESC";
+  type InternationalRow = ListingRow & Omit<Market, "name"> & { marketName: string };
+  const [listings, count] = await db.batch<InternationalRow | { total: number }>([
+    db.prepare(`
+      SELECT ${listingFields}, m.code, m.name AS marketName, m.locale, m.currency, m.delivery
+      ${availableOffers} WHERE ${where}
+      ORDER BY ${order}, o.marketCode, ${position} LIMIT ? OFFSET ?
+    `).bind(...params, catalogPageSize, (page - 1) * catalogPageSize),
+    db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
+  ]);
+  return {
+    entries: (listings.results as InternationalRow[]).map((row) => ({
+      listing: toListing(row),
+      market: { code: row.code, name: row.marketName, locale: row.locale, currency: row.currency, delivery: row.delivery },
+    })),
+    total: (count.results[0] as { total: number }).total,
+  };
 }
 
 export async function readProductSuggestions(code: string, productSlug: string, categorySlug: string) {

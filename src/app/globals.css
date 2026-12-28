@@ -91,14 +91,12 @@ button:disabled { cursor: wait; opacity: .65; }
 .header-nav .nav-new { color: var(--green); }
 
 .home { padding-block: 28px 64px; }
-.country-list { display: grid; gap: 10px; margin-top: 24px; }
-.country-list a {
-  display: flex; align-items: center; gap: 10px; min-height: 51px; padding: 12px 15px;
-  border: 1px solid #d5dfd8; border-radius: 7px; background: white; color: var(--green); font-weight: 650;
+.category-image.country-flag-image {
+  background: #f7f5f1; border: 1px solid #e7e3db; border-radius: 10px;
 }
-.country-list a span { flex: 1; }
-.country-list a:hover { background: #f3f7f4; }
-.country-upcoming { margin-top: 16px; font-size: .875rem; color: var(--muted); }
+.category-image.country-flag-image img { object-fit: contain; padding: 10% 13%; }
+.country-card:hover .country-flag-image, .country-card[aria-current="true"] .country-flag-image { border-color: var(--green); }
+.country-card[aria-current="true"] .category-caption { color: var(--green); }
 .hero { display: grid; grid-template-columns: .92fr 1.08fr; background: var(--hero); border-radius: 8px; overflow: hidden; }
 .hero-copy { min-height: clamp(385px, 34vw, 482px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: clamp(38px, 5vw, 76px); }
 .hero h1 { margin-block: 17px 21px; font-size: clamp(43px, 5.25vw, 77px); font-weight: 650; line-height: .99; letter-spacing: -.078em; }

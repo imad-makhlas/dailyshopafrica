@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  images: { unoptimized: true },
+  images: { unoptimized: true, remotePatterns: [new URL("https://flagcdn.com/w640/**")] },
   experimental: { serverActions: { bodySizeLimit: "9mb" } },
   async headers() {
     return [{

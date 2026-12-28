@@ -4,9 +4,18 @@ import { extractProductColor, productPalette } from "../src/domain/product-theme
 test("homepage, market selector and accent-insensitive search", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez votre pays");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
+  await expect(page.getByRole("region", { name: "Nos pays" }).locator('img[src="/flags/ci.png"]')).toBeVisible();
+  await expect(page.locator(".product-card")).toHaveCount(8);
+  await expect(page.locator(".product-card").first()).toContainText("Côte d’Ivoire");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https:\/\/dailyshopafrica\.store\/?$/);
-  await page.getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
+  await page.getByRole("region", { name: "Nos pays" }).getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
+  await expect(page).toHaveURL(/\?country=ci#produits$/);
+  await expect(page.getByRole("heading", { name: "Produits · Côte d’Ivoire" })).toBeVisible();
+  await page.getByRole("link", { name: "Tous les pays", exact: true }).click();
+  await expect(page).toHaveURL(/\/#produits$/);
+  await page.getByLabel("Choisir le pays", { exact: true }).click();
+  await page.locator(".market-menu").getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
   await expect(page).toHaveURL(/\/ci$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
   await expect(page.getByRole("heading", { name: "Nos univers" })).toBeVisible();

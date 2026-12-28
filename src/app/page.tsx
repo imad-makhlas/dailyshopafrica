@@ -1,45 +1,82 @@
-import Image from "next/image";
 import Link from "next/link";
-import { connection } from "next/server";
-import { ArrowRight, MapPin } from "lucide-react";
-import { Wordmark } from "@/components/storefront/chrome";
+import { notFound } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CountryCard, ProductCard } from "@/components/storefront/cards";
+import { StoreHeader } from "@/components/storefront/chrome";
+import { StoreHero } from "@/components/storefront/store-hero";
 import { StructuredData } from "@/components/storefront/structured-data";
-import { getMarkets } from "@/data/storefront";
+import { getInternationalCatalog, getMarkets } from "@/data/storefront";
+import { catalogPageSize, filtersSchema } from "@/domain/catalog";
 import { upcomingMarkets } from "@/domain/markets";
-import { publicMetadata, siteOrigin } from "@/domain/seo";
+import { catalogMetadata, noIndex, siteOrigin } from "@/domain/seo";
 
-export const metadata = publicMetadata({
-  title: "Choisir votre pays",
-  description: "Retrouvez DailyShop Africa dans votre pays et découvrez les produits disponibles dans votre catalogue local.",
-  path: "/",
-  locale: "fr",
-  images: [{ src: "/images/hero.webp", alt: "La sélection DailyShop Africa", kind: "IMAGE" }],
-});
+function catalogFilters(query: Record<string, unknown>) {
+  return filtersSchema.parse({ page: query.page, q: query.q, sort: query.sort === "new" ? "new" : "featured" });
+}
 
-export default async function Index() {
-  await connection();
-  const markets = await getMarkets();
+function selectedCountry(query: Record<string, unknown>) {
+  return typeof query.country === "string" && /^[a-z]{2}$/.test(query.country) ? query.country : undefined;
+}
+
+export async function generateMetadata({ searchParams }: PageProps<"/">) {
+  const query = await searchParams;
+  const metadata = catalogMetadata({
+    title: "Catalogue Afrique",
+    description: "Découvrez les produits disponibles dans les différents pays de DailyShop Africa et consultez leurs prix locaux.",
+    path: "/",
+    locale: "fr",
+    images: [{ src: "/images/hero.webp", alt: "La sélection DailyShop Africa", kind: "IMAGE" }],
+  }, catalogFilters(query));
+  return selectedCountry(query) ? { ...metadata, alternates: undefined, robots: noIndex } : metadata;
+}
+
+export default async function Index({ searchParams }: PageProps<"/">) {
+  const query = await searchParams;
+  const country = selectedCountry(query);
+  const filters = catalogFilters(query);
+  const { page, q, sort } = filters;
+  const [markets, { entries, total }] = await Promise.all([getMarkets(), getInternationalCatalog(filters, country)]);
+  const currentMarket = markets.find(({ code }) => code === country);
+  if (country && !currentMarket) notFound();
   const upcoming = upcomingMarkets.filter(({ code }) => !markets.some((market) => market.code === code));
+  const pageCount = Math.ceil(total / catalogPageSize);
+  if (page > Math.max(1, pageCount)) notFound();
+  function pagePath(target: number, marketCode?: string) {
+    const query = new URLSearchParams();
+    if (q) query.set("q", q);
+    if (sort !== "featured") query.set("sort", sort);
+    if (marketCode) query.set("country", marketCode);
+    if (target > 1) query.set("page", String(target));
+    return query.size ? `/?${query}#produits` : "/#produits";
+  }
   return <>
-    <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />
-    <header className="product-page-header">
-      <div className="product-page-shell product-page-header-inner"><Wordmark href="/" /></div>
-    </header>
-    <main className="container-shell home">
-      <section className="hero" aria-labelledby="choose-market">
-        <div className="hero-copy">
-          <h1 id="choose-market">Choisissez votre pays</h1>
-          <p className="hero-description">Explorez les produits et les prix disponibles dans votre pays.</p>
-          {markets.length > 0 ? <ul className="country-list">
-            {markets.map(({ code, name }) => <li key={code}>
-              <Link href={`/${code}`}><MapPin size={19} aria-hidden /><span>{name}</span><ArrowRight size={17} aria-hidden /></Link>
-            </li>)}
-          </ul> : <p>Aucun catalogue local n’est ouvert pour le moment.</p>}
-          {upcoming.length > 0 && <p className="country-upcoming">Bientôt {upcoming.map(({ name }) => name).join(" et ")}.</p>}
+    {page === 1 && !q && !country && sort === "featured" && <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />}
+    <StoreHeader markets={markets} search={q} searchCountry={country} />
+    <main id="contenu" className="container-shell home">
+      <StoreHero href="#produits" />
+      <section id="pays" className="home-section" aria-labelledby="country-heading">
+        <div className="section-heading">
+          <h2 id="country-heading">Nos pays</h2>
+          {country && <Link className="text-link" href={pagePath(1)}>Tous les pays</Link>}
         </div>
-        <div className="hero-image">
-          <Image src="/images/hero.webp" alt="" fill preload sizes="(max-width: 720px) 94vw, 56vw" />
+        <div className="card-grid">
+          {markets.map(({ code, name }) => <CountryCard key={code} code={code} name={name} href={pagePath(1, code)} selected={code === country} />)}
+          {upcoming.map(({ code, name }) => <CountryCard key={code} code={code} name={name} />)}
         </div>
+      </section>
+      <section id="produits" className="home-section" aria-labelledby="catalog-heading">
+        <div className="section-heading">
+          <h2 id="catalog-heading">{q ? `Résultats pour « ${q} »` : currentMarket ? `Produits · ${currentMarket.name}` : "Tous les produits"}</h2>
+          {(q || currentMarket) && <p className="muted text-sm">{total} produit{total === 1 ? "" : "s"}</p>}
+        </div>
+        {entries.length > 0 ? <div className="card-grid">
+          {entries.map(({ listing, market }) => <ProductCard key={listing.offer.id} listing={listing} market={market} showMarket />)}
+        </div> : <p className="empty-state">Aucun produit disponible pour le moment.</p>}
+        {pageCount > 1 && <nav className="mt-7 flex flex-wrap items-center justify-center gap-4" aria-label="Pagination">
+          {page > 1 && <Link className="text-link" href={pagePath(page - 1, country)}><ChevronLeft size={16} aria-hidden /> Précédent</Link>}
+          <span className="muted text-sm">Page {page} sur {pageCount}</span>
+          {page < pageCount && <Link className="text-link" href={pagePath(page + 1, country)}>Suivant <ChevronRight size={16} aria-hidden /></Link>}
+        </nav>}
       </section>
     </main>
   </>;

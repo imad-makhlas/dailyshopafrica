@@ -19,6 +19,12 @@ export const upcomingMarkets = [
   { code: "tg", name: "Togo" },
 ] as const;
 
+const localFlags = new Set(["ci", "bf", "tg", "sn"]);
+
+export function marketFlagSource(code: string) {
+  return localFlags.has(code) ? `/flags/${code}.png` : `https://flagcdn.com/w640/${encodeURIComponent(code)}.png`;
+}
+
 export function formatPrice(amount: number, market: Market) {
   if (market.currency === "XOF") return `${new Intl.NumberFormat(market.locale).format(amount)} FCFA`;
   const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
