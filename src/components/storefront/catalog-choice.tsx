@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownUp, Check, ChevronDown, LayoutGrid } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, Globe2, LayoutGrid } from "lucide-react";
+import { MarketFlag } from "./market-flag";
 
-type Choice = { value: string; label: string };
+type Choice = { value: string; label: string; disabledLabel?: string };
 
 export function CatalogChoice({ name, label, defaultValue, choices }: {
-  name: "category" | "sort";
+  name: "category" | "country" | "sort";
   label: string;
   defaultValue: string;
   choices: Choice[];
@@ -15,7 +16,7 @@ export function CatalogChoice({ name, label, defaultValue, choices }: {
   const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const selected = choices.find((choice) => choice.value === value) ?? choices[0];
-  const Icon = name === "category" ? LayoutGrid : ArrowDownUp;
+  const Icon = { category: LayoutGrid, country: Globe2, sort: ArrowDownUp }[name];
 
   useEffect(() => {
     function dismiss(event: PointerEvent) {
@@ -51,7 +52,8 @@ export function CatalogChoice({ name, label, defaultValue, choices }: {
       }}
     >
       <summary ref={trigger} aria-label={`${label}, ${selected.label}`}>
-        <Icon size={16} strokeWidth={1.65} className="catalog-choice-icon" aria-hidden />
+        {name === "country" && selected.value ? <MarketFlag code={selected.value} /> :
+          <Icon size={16} strokeWidth={1.65} className="catalog-choice-icon" aria-hidden />}
         <span className="catalog-choice-value">{selected.label}</span>
         <ChevronDown size={15} className="catalog-choice-arrow" aria-hidden />
       </summary>
@@ -64,13 +66,15 @@ export function CatalogChoice({ name, label, defaultValue, choices }: {
             name={name}
             value={choice.value}
             checked={selected.value === choice.value}
+            disabled={Boolean(choice.disabledLabel)}
             onChange={() => setValue(choice.value)}
             onClick={(event) => {
               if (event.detail > 0) closeAndFocus();
             }}
           />
-          <span>{choice.label}</span>
-          <Check className="catalog-option-check" size={17} strokeWidth={2.2} aria-hidden />
+          <span className="catalog-option-label">{name === "country" && choice.value && <MarketFlag code={choice.value} />}{choice.label}</span>
+          {choice.disabledLabel ? <small className="muted">{choice.disabledLabel}</small> :
+            <Check className="catalog-option-check" size={17} strokeWidth={2.2} aria-hidden />}
         </label>)}
       </fieldset>
     </details>

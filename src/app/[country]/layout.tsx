@@ -1,13 +1,13 @@
 import { connection } from "next/server";
 import { StoreFooter, StoreHeader } from "@/components/storefront/chrome";
-import { getMarketCategories, getMarkets, requireMarket } from "@/data/storefront";
+import { getMarketCategories, requireMarket } from "@/data/storefront";
 
 export default async function MarketLayout({ children, params }: LayoutProps<"/[country]">) {
   await connection();
   const { country } = await params;
-  const [market, markets, categories] = await Promise.all([requireMarket(country), getMarkets(), getMarketCategories(country)]);
+  const [market, categories] = await Promise.all([requireMarket(country), getMarketCategories(country)]);
   return <>
-    <StoreHeader market={market} markets={markets} categories={categories} />
+    <StoreHeader market={market} categories={categories} />
     <main id="contenu">{children}</main>
     <StoreFooter market={market} />
   </>;

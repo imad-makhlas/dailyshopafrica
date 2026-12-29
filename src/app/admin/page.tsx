@@ -56,7 +56,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   const DependencyIcon = dependency ? sectionIcons[dependency.section] : Package;
   const sectionUrl = `/admin?section=${section}`;
 
-  return <div className="admin-shell">
+  return <div className="admin-shell" lang="fr">
     <aside className="admin-sidebar">
       <Link href="/admin" className="admin-brand"><ShoppingBag size={19} aria-hidden /><span>DailyShop Africa</span></Link>
       {catalogEnabled && <nav className="admin-nav" aria-label="Sections d’administration">

@@ -1,32 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { extractProductColor, productPalette } from "../src/domain/product-theme";
 
-test("homepage, market selector and accent-insensitive search", async ({ page }) => {
+test("homepage, market selector and accent-insensitive search", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
-  await expect(page.getByRole("region", { name: "Nos pays" }).locator('img[src="/flags/ci.png"]')).toBeVisible();
-  await expect(page.locator(".product-card")).toHaveCount(8);
-  await expect(page.locator(".product-card").first()).toContainText("Côte d’Ivoire");
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https:\/\/dailyshopafrica\.store\/?$/);
-  await page.getByRole("region", { name: "Nos pays" }).getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
-  await expect(page).toHaveURL(/\?country=ci#produits$/);
-  await expect(page.getByRole("heading", { name: "Produits · Côte d’Ivoire" })).toBeVisible();
-  await page.getByRole("link", { name: "Tous les pays", exact: true }).click();
-  await expect(page).toHaveURL(/\/#produits$/);
-  await page.getByLabel("Choisir le pays", { exact: true }).click();
-  await page.locator(".market-menu").getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
-  await expect(page).toHaveURL(/\/ci$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
   await expect(page.getByRole("heading", { name: "Nos univers" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Produits populaires" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nouveautés", exact: true })).toBeVisible();
+  expect((await request.get("/ci")).status()).toBe(404);
   await expect(page.getByAltText("Céramique et linge écru baignés de lumière naturelle")).toBeVisible();
   await expect.poll(() => page.getByAltText("Céramique et linge écru baignés de lumière naturelle").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-
-  await page.getByLabel("Choisir le pays, Côte d’Ivoire sélectionné").click();
-  await expect(page.getByText("Burkina Faso")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Burkina Faso" })).toHaveCount(0);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https:\/\/dailyshopafrica\.store\/?$/);
+  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Tous les produits" }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.locator(".product-card")).toHaveCount(8);
+  const filters = page.getByRole("form", { name: "Filtres des produits" });
+  await filters.getByLabel("Pays, Tous les pays").click();
+  const countryOption = page.locator(".catalog-option").filter({ hasText: "Côte d’Ivoire" });
+  await expect(countryOption.locator('img[src="/flags/ci.png"]')).toBeVisible();
+  await countryOption.click();
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL(/\/ci\/products$/);
+  await expect(page.getByRole("navigation", { name: "Fil d’Ariane" }).getByRole("link", { name: "Accueil" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("banner").getByLabel(/Choisir le pays/)).toHaveCount(0);
+  await filters.getByLabel("Pays, Côte d’Ivoire").click();
+  await expect(page.getByRole("radio", { name: /Burkina Faso/ })).toBeDisabled();
+  await page.locator(".catalog-option").filter({ hasText: "Tous les pays" }).click();
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/products");
+  await expect(filters.getByLabel("Pays, Tous les pays")).toBeVisible();
 
   const search = page.getByRole("searchbox", { name: "Rechercher un produit" });
   await search.fill("savon ambre");
@@ -53,6 +56,50 @@ test("category and price sorting only show products in the selected market", asy
   expect((await request.get("/bf/products")).status()).toBe(404);
   expect((await request.get("/ci/products/non-publie")).status()).toBe(404);
   expect((await request.get("/admin")).status()).toBe(404);
+});
+
+test("header preferences select the market and remember the storefront language", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const marketBar = header.locator(".market-bar");
+  await expect(marketBar).toHaveText("Tous les pays");
+  await expect(marketBar.locator("svg")).toBeVisible();
+  const country = header.getByLabel("Pays, Tous les pays");
+  const countryOption = header.getByRole("link", { name: "Côte d’Ivoire" });
+  await country.click();
+  await expect(countryOption).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(countryOption).toBeHidden();
+
+  const language = header.getByLabel("Langue, Français");
+  await language.click();
+  await expect(header.getByRole("button", { name: "English" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(header.getByRole("button", { name: "English" })).toBeHidden();
+  await expect(language).toBeFocused();
+  await language.click();
+  await header.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Everyday essentials/);
+  await expect(marketBar).toHaveText("All countries");
+
+  await header.getByLabel("Country, All countries").click();
+  await header.getByRole("link", { name: "Côte d’Ivoire" }).click();
+  await expect(page).toHaveURL(/\/ci\/products$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All products");
+  await expect(marketBar).toHaveText("Côte d’Ivoire");
+  await expect(page.getByRole("form", { name: "Product filters" }).getByLabel("Country, Côte d’Ivoire")).toBeVisible();
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("DailyShop Africa. All rights reserved.");
+  await footer.getByRole("link", { name: "Privacy" }).click();
+  await expect(page).toHaveURL(/\/ci\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
+  await header.getByLabel("Language, English").click();
+  await header.getByRole("button", { name: "Français" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confidentialité");
+  await expect(footer).toContainText("DailyShop Africa. Tous droits réservés.");
 });
 
 test("mobile filter menus show one checked choice and stay within the viewport", async ({ page }) => {
@@ -83,11 +130,11 @@ test("mobile filter menus show one checked choice and stay within the viewport",
 
 test("mobile storefront fits the viewport and navigates to a product", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/ci", { waitUntil: "domcontentloaded" });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole("link", { name: "Explorer la boutique" }).click();
-  await expect(page).toHaveURL(/\/ci\/products$/);
+  await expect(page).toHaveURL(/\/products$/);
   await page.getByRole("link", { name: /Casque sans fil Studio/ }).click();
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");

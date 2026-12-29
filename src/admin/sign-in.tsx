@@ -10,7 +10,7 @@ export function AdminSignIn() {
   const [state, action, pending] = useActionState(signInAdmin, {});
   const [showPassword, setShowPassword] = useState(false);
 
-  return <main className="admin-signin">
+  return <main className="admin-signin" lang="fr">
     <section className="admin-signin-card" aria-labelledby="admin-signin-title">
       <header className="admin-signin-header">
         <p className="admin-signin-brand">

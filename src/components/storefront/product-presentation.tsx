@@ -8,6 +8,7 @@ import { OrderForm } from "@/components/storefront/order-form";
 import { ProductMedia } from "@/components/storefront/product-media";
 import { StructuredData } from "@/components/storefront/structured-data";
 import { getProductSuggestions } from "@/data/storefront";
+import { getStorefrontCopy } from "@/data/storefront-language";
 import type { Campaign, Listing } from "@/domain/catalog";
 import { formatPrice, type Market } from "@/domain/markets";
 import type { Attribution } from "@/domain/order";
@@ -32,7 +33,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution;
 }) {
   const { product, category, price } = listing;
-  const suggestions = await getProductSuggestions(market.code, product.slug, category.slug);
+  const [suggestions, t] = await Promise.all([getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy()]);
   const primary = campaign && product.media.find(({ kind }) => kind === "IMAGE");
   const palette = campaign ? productPalette(product.categorySlug, primary?.themeColor ?? primary?.photoColor, {
     background: campaign.background,
@@ -49,7 +50,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     : [...new Map([...product.media, ...campaignMedia].map((item) => [item.src, item])).values()];
   const previewPhoto = media.find(({ kind }) => kind === "IMAGE");
   const formattedPrice = formatPrice(price, market);
-  const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : "Commander";
+  const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : t.product.order;
   const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
   return <article className={`${styles.page} ${campaignClass}`} style={theme}
     data-layout={campaign?.layout ?? "STANDARD"} data-campaign={campaign ? "" : undefined}
@@ -60,7 +61,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
       image: media.filter(({ kind }) => kind === "IMAGE").map(({ src }) => new URL(src, siteOrigin).href),
     }} />
     <div className={`product-page-shell ${styles.hero}`}>
-      <div className={styles.heroMedia}><ProductMedia media={media} /></div>
+      <div className={styles.heroMedia}><ProductMedia media={media} copy={t.product} /></div>
       <header className={styles.heroCopy}>
         <p className={styles.eyebrow}>{campaign ? `${product.name} · ${category.name}` : category.name}</p>
         <h1>{campaign?.title ?? product.name}</h1>
@@ -74,7 +75,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     </div>
 
     {features.length > 0 && <div className={styles.benefitStrip}>
-      <ul className={`product-page-shell ${styles.benefits}`} aria-label="Points forts">
+      <ul className={`product-page-shell ${styles.benefits}`} aria-label={t.product.highlights}>
         {features.map((feature, index) => {
           const [label, note] = feature.split("|", 2).map((part) => part.trim());
           const Icon = benefitIcons[index % benefitIcons.length];
@@ -88,27 +89,27 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     <div className={styles.detailsAndOrder}>
       <div className={`product-page-shell ${styles.conversion}`} data-mobile-order={campaign?.mobileOrder}>
         <section className={styles.details} aria-labelledby="product-details">
-          <h2 id="product-details">Les détails</h2>
+          <h2 id="product-details">{t.product.details}</h2>
           {details && <p>{details}</p>}
           <div className={styles.productSummary}>
             {previewPhoto && <div className={styles.summaryPhoto}>
               <Image src={previewPhoto.src} alt="" fill sizes="90px" />
             </div>}
-            <div><h3>{product.name}</h3><p>{formattedPrice} par unité</p></div>
+            <div><h3>{product.name}</h3><p>{formattedPrice} {t.product.perUnit}</p></div>
           </div>
         </section>
         <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
-          <h2 id="product-order">Votre commande</h2>
-          <p className={styles.orderPrice}>{formattedPrice} par unité</p>
-          <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution} embedded />
+          <h2 id="product-order">{t.product.orderHeading}</h2>
+          <p className={styles.orderPrice}>{formattedPrice} {t.product.perUnit}</p>
+          <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution} copy={t.order} embedded />
         </section>
       </div>
     </div>
     {suggestions.length > 0 && <section className={styles.suggestions} aria-labelledby="product-suggestions">
       <div className="product-page-shell">
         <div className={styles.suggestionsHeading}>
-          <h2 id="product-suggestions">À découvrir aussi</h2>
-          <Link className="text-link" href={`${base}/products?sort=new`}>Voir les nouveautés <ArrowRight size={15} aria-hidden /></Link>
+          <h2 id="product-suggestions">{t.product.suggestions}</h2>
+          <Link className="text-link" href={`${base}/products?sort=new`}>{t.seeArrivals} <ArrowRight size={15} aria-hidden /></Link>
         </div>
         <div className="card-grid">
           {suggestions.map((suggestion) => <ProductCard key={suggestion.product.slug} listing={suggestion} market={market} />)}

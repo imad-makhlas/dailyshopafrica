@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir [la boutique](http://localhost:3000/ci). Next.js en développement affiche les huit produits de démonstration.
+Ouvrir [la boutique](http://localhost:3000/). Next.js en développement affiche les huit produits de démonstration.
 
 ## Tester D1 et R2 en local
 
@@ -31,7 +31,7 @@ npm run build:cloudflare
 npm run preview:cloudflare
 ```
 
-Ouvrir [la boutique locale](http://localhost:8787/ci) ou [l’administration locale](http://localhost:8787/admin). Le seed local ajoute des produits de démonstration. Sous Windows, OpenNext recommande WSL.
+Ouvrir [la boutique locale](http://localhost:8787/) ou [l’administration locale](http://localhost:8787/admin). Le seed local ajoute des produits de démonstration. Sous Windows, OpenNext recommande WSL.
 
 Dans l’admin, créer une catégorie, un produit et une offre pour un pays actif. Une offre disponible associée à un produit publié et à un partenaire actif s’affiche dans le catalogue de ce pays.
 
@@ -59,7 +59,7 @@ Les résultats de recherche interne, les variantes de tri, les campagnes seconda
 
 1. Dans Cloudflare, créer la base D1 `dailyshopafrica`. Déclarer la liaison `DB` dans la section principale de `wrangler.jsonc` avec son identifiant.
 2. Appliquer les migrations depuis une session Wrangler authentifiée avec `npx wrangler d1 migrations apply dailyshopafrica --remote`.
-3. Importer le catalogue existant avec la procédure ci-dessous ou créer les fiches dans l’admin après le déploiement. Pour afficher `/ci`, la base doit contenir un pays actif de code `ci`.
+3. Importer le catalogue existant avec la procédure ci-dessous ou créer les fiches dans l’admin après le déploiement. Pour afficher `/ci/products`, la base doit contenir un pays actif de code `ci`.
 4. Déployer le Worker. Conserver les secrets Cloudflare `ADMIN_USERNAME` et `ADMIN_PASSWORD` dans les paramètres de production. Le Worker utilise la liaison `PRODUCT_IMAGES` pour servir les photos depuis le bucket `dailyshopafrica-product-images`.
 
 ### Importer les données existantes d’Atlas

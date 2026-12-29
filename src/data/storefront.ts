@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters, type Listing } from "@/domain/catalog";
-import { demoMarket, type Market } from "@/domain/markets";
+import { demoMarket, marketHomePath, type Market } from "@/domain/markets";
 import { usesD1 } from "./d1";
 import { readCampaign, readCatalogPage, readCategories, readHomeListings, readInternationalCatalog, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
@@ -19,16 +19,16 @@ export const requireMarket = cache(async (code: string) => {
   return market;
 });
 
-export const getMarketCategories = cache(async (code: string) => {
-  return usesD1() ? readCategories(code) : listCategories(localListings(code));
+export const getMarketCategories = cache(async (code?: string) => {
+  return usesD1() ? readCategories(code) : listCategories(localListings(code ?? demoMarket.code));
 });
 
-export const getHomeListings = cache(async (code: string) => {
+export const getHomeListings = cache(async (code?: string) => {
   if (usesD1()) return readHomeListings(code);
-  const listings = localListings(code);
+  const listings = localListings(code ?? demoMarket.code).map((listing) => ({ listing, market: demoMarket }));
   return {
-    popular: listings.filter(({ popular }) => popular).slice(0, 4),
-    arrivals: listings.filter(({ isNew }) => isNew).slice(0, 4),
+    popular: listings.filter(({ listing }) => listing.popular).slice(0, 4),
+    arrivals: listings.filter(({ listing }) => listing.isNew).slice(0, 4),
   };
 });
 
@@ -43,9 +43,9 @@ export const getListing = cache(async (code: string, slug: string) => {
   return usesD1() ? readListing(code, slug) : localListings(code).find(({ product }) => product.slug === slug);
 });
 
-export async function getInternationalCatalog(filters: CatalogFilters, country?: string) {
-  if (usesD1()) return readInternationalCatalog(filters, country);
-  const listings = filterListings(localListings(country ?? demoMarket.code), filters);
+export async function getInternationalCatalog(filters: CatalogFilters) {
+  if (usesD1()) return readInternationalCatalog(filters);
+  const listings = filterListings(demoListings, filters);
   const start = (filters.page - 1) * catalogPageSize;
   return {
     entries: listings.slice(start, start + catalogPageSize).map((listing) => ({ listing, market: demoMarket })),
@@ -68,12 +68,12 @@ export const getPublishedCampaignSlug = cache(async (code: string, listing: List
 
 export async function getSitemapPaths() {
   if (!usesD1()) return [];
-  const paths = new Set<string>(["/"]);
+  const paths = new Set<string>(["/", "/products"]);
   const products = new Map<string, string>();
   for (const { marketCode, productSlug, categorySlug, campaignSlug, config } of await readSitemapListings()) {
     const base = `/${marketCode}`;
     const productPath = `${base}/products/${encodeURIComponent(productSlug)}`;
-    paths.add(base);
+    paths.add(marketHomePath(marketCode));
     paths.add(`${base}/products`);
     paths.add(`${base}/categories/${encodeURIComponent(categorySlug)}`);
     const campaignPath = campaignSlug && config && parseCampaignConfig(config).success

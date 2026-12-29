@@ -19,6 +19,10 @@ export const upcomingMarkets = [
   { code: "tg", name: "Togo" },
 ] as const;
 
+export function marketHomePath(code?: string) {
+  return !code || code === "ci" ? "/" : `/${code}`;
+}
+
 const localFlags = new Set(["ci", "bf", "tg", "sn"]);
 
 export function marketFlagSource(code: string) {

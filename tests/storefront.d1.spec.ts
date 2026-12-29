@@ -115,6 +115,7 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   expect(sitemap.ok()).toBe(true);
   const sitemapXml = await sitemap.text();
   expect(sitemapXml).toContain("<loc>https://dailyshopafrica.store/ci/landing/casque-studio</loc>");
+  expect(sitemapXml).not.toContain("<loc>https://dailyshopafrica.store/ci</loc>");
   expect(sitemapXml).not.toContain("<loc>https://dailyshopafrica.store/ci/products/casque-studio</loc>");
   expect(sitemapXml).not.toContain(`/ci/landing/${campaignSlug}</loc>`);
   await page.goto("/ci/products?q=casque+studio");

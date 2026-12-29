@@ -4,19 +4,22 @@ import { randomUUID } from "node:crypto";
 import { Breadcrumb } from "@/components/storefront/catalog-view";
 import { OrderForm } from "@/components/storefront/order-form";
 import { getListing, requireMarket } from "@/data/storefront";
-import { formatPrice } from "@/domain/markets";
+import { getStorefrontCopy } from "@/data/storefront-language";
+import { formatPrice, marketHomePath } from "@/domain/markets";
 import { readAttribution } from "@/domain/order";
 
-export const metadata: Metadata = { title: "Votre commande", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getStorefrontCopy()).product.orderHeading, robots: { index: false, follow: false } };
+}
 
 export default async function Checkout({ params, searchParams }: PageProps<"/[country]/checkout/[slug]">) {
   const { country, slug } = await params;
-  const [market, listing, query] = await Promise.all([requireMarket(country), getListing(country, slug), searchParams]);
+  const [market, listing, query, t] = await Promise.all([requireMarket(country), getListing(country, slug), searchParams, getStorefrontCopy()]);
   if (!listing) notFound();
   return <div className="container-shell content-page">
-    <Breadcrumb links={[{ href: `/${country}`, label: "Accueil" }, { href: `/${country}/products/${slug}`, label: listing.product.name }]} current="Commande" />
-    <h1>Votre commande</h1>
-    <p className="detail-price">{listing.product.name} · {formatPrice(listing.price, market)} par unité</p>
-    <OrderForm market={market} unitPrice={listing.price} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])} />
+    <Breadcrumb links={[{ href: marketHomePath(country), label: t.home }, { href: `/${country}/products/${slug}`, label: listing.product.name }]} current={t.product.orderHeading} />
+    <h1>{t.product.orderHeading}</h1>
+    <p className="detail-price">{listing.product.name} · {formatPrice(listing.price, market)} {t.product.perUnit}</p>
+    <OrderForm market={market} unitPrice={listing.price} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])} copy={t.order} />
   </div>;
 }

@@ -15,7 +15,7 @@ export default defineConfig({
     command: process.env.PLAYWRIGHT_USE_BUILD === "1"
       ? "npm run start -- --hostname 127.0.0.1 --port 3100"
       : "npm run dev -- --hostname 127.0.0.1 --port 3100",
-    url: "http://127.0.0.1:3100/ci",
+    url: "http://127.0.0.1:3100/",
     env: { ADMIN_USERNAME: "", ADMIN_PASSWORD: "" },
     timeout: 120_000,
   },

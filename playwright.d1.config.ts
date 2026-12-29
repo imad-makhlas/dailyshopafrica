@@ -11,7 +11,7 @@ export default defineConfig({
   use: { ...storefrontConfig.use, baseURL: "http://127.0.0.1:3101" },
   webServer: {
     command: `npm run preview:cloudflare -- --ip 127.0.0.1 --port 3101 --persist-to .wrangler/d1-test-state --var ADMIN_USERNAME:${username} --var ADMIN_PASSWORD:${password}`,
-    url: "http://127.0.0.1:3101/ci",
+    url: "http://127.0.0.1:3101/",
     timeout: 120_000,
   },
 });

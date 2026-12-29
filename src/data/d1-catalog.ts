@@ -27,6 +27,9 @@ type ListingRow = {
   categorySlug: string; categoryName: string; categoryImage: string;
 };
 
+type InternationalRow = ListingRow & Omit<Market, "name"> & { marketName: string };
+const marketFields = "m.code, m.name AS marketName, m.locale, m.currency, m.delivery";
+
 function toListing(row: ListingRow): Listing {
   return {
     product: {
@@ -39,6 +42,10 @@ function toListing(row: ListingRow): Listing {
   };
 }
 
+function toMarketListing({ code, marketName, locale, currency, delivery, ...row }: InternationalRow) {
+  return { listing: toListing(row), market: { code, name: marketName, locale, currency, delivery } };
+}
+
 export async function readMarkets() {
   const { results } = await getD1().prepare(
     "SELECT code, name, locale, currency, delivery FROM markets WHERE active = 1 ORDER BY name",
@@ -46,22 +53,22 @@ export async function readMarkets() {
   return results;
 }
 
-export async function readCategories(code: string) {
+export async function readCategories(code?: string) {
   const { results } = await getD1().prepare(`
     SELECT DISTINCT c.slug, c.name, c.image
-    ${availableOffers} WHERE o.marketCode = ? AND o.active = 1
-  `).bind(code).all<Category>();
+    ${availableOffers} WHERE o.active = 1 ${code ? "AND o.marketCode = ?" : ""}
+  `).bind(...(code ? [code] : [])).all<Category>();
   return sortCategories(results);
 }
 
-export async function readHomeListings(code: string) {
+export async function readHomeListings(code?: string) {
   const db = getD1();
-  const [popular, arrivals] = await db.batch<ListingRow>(["popular", "isNew"].map((flag) => db.prepare(`
-    SELECT ${listingFields} ${availableOffers}
-    WHERE o.marketCode = ? AND o.active = 1 AND o.${flag} = 1
-    ORDER BY ${position} LIMIT 4
-  `).bind(code)));
-  return { popular: popular.results.map(toListing), arrivals: arrivals.results.map(toListing) };
+  const [popular, arrivals] = await db.batch<InternationalRow>(["popular", "isNew"].map((flag) => db.prepare(`
+    SELECT ${listingFields}, ${marketFields} ${availableOffers}
+    WHERE o.active = 1 AND o.${flag} = 1 ${code ? "AND o.marketCode = ?" : ""}
+    ORDER BY ${position}, o.marketCode LIMIT 4
+  `).bind(...(code ? [code] : []))));
+  return { popular: popular.results.map(toMarketListing), arrivals: arrivals.results.map(toMarketListing) };
 }
 
 export async function readCatalogPage(code: string, filters: CatalogFilters) {
@@ -100,35 +107,36 @@ export async function readListing(code: string, slug: string) {
   return row ? toListing(row) : undefined;
 }
 
-export async function readInternationalCatalog({ page, q, sort }: CatalogFilters, country?: string) {
+export async function readInternationalCatalog({ page, q, sort, category }: CatalogFilters) {
   const db = getD1();
   const terms = searchTerms(q);
   const conditions = ["o.active = 1"];
   const params: string[] = [];
-  if (country) {
-    conditions.push("o.marketCode = ?");
-    params.push(country);
+  if (category) {
+    conditions.push("p.categorySlug = ?");
+    params.push(category);
   }
   if (terms.length) {
     conditions.push(allSearchTermsMatch);
     params.push(JSON.stringify(terms));
   }
   const where = conditions.join(" AND ");
-  const order = sort === "new" ? "o.isNew DESC" : "o.popular DESC, o.isNew DESC";
-  type InternationalRow = ListingRow & Omit<Market, "name"> & { marketName: string };
+  const order = {
+    featured: "o.popular DESC, o.isNew DESC",
+    new: "o.isNew DESC",
+    "price-asc": "m.currency, o.price ASC",
+    "price-desc": "m.currency, o.price DESC",
+  };
   const [listings, count] = await db.batch<InternationalRow | { total: number }>([
     db.prepare(`
-      SELECT ${listingFields}, m.code, m.name AS marketName, m.locale, m.currency, m.delivery
+      SELECT ${listingFields}, ${marketFields}
       ${availableOffers} WHERE ${where}
-      ORDER BY ${order}, o.marketCode, ${position} LIMIT ? OFFSET ?
+      ORDER BY ${order[sort]}, o.marketCode, ${position} LIMIT ? OFFSET ?
     `).bind(...params, catalogPageSize, (page - 1) * catalogPageSize),
     db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
   ]);
   return {
-    entries: (listings.results as InternationalRow[]).map((row) => ({
-      listing: toListing(row),
-      market: { code: row.code, name: row.marketName, locale: row.locale, currency: row.currency, delivery: row.delivery },
-    })),
+    entries: (listings.results as InternationalRow[]).map(toMarketListing),
     total: (count.results[0] as { total: number }).total,
   };
 }
