@@ -29,7 +29,7 @@ export function marketFlagSource(code: string) {
   return localFlags.has(code) ? `/flags/${code}.png` : `https://flagcdn.com/w640/${encodeURIComponent(code)}.png`;
 }
 
-export function formatPrice(amount: number, market: Market) {
+export function formatPrice(amount: number, market: Pick<Market, "locale" | "currency">) {
   if (market.currency === "XOF") return `${new Intl.NumberFormat(market.locale).format(amount)} FCFA`;
   const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
   const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0;

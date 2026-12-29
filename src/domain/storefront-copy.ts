@@ -6,6 +6,15 @@ const fr = {
   shop: "Boutique", customerService: "Service client", help: "Aide & livraison", contact: "Contact",
   information: "Informations", privacy: "Confidentialité", terms: "Conditions générales", copyright: "Tous droits réservés.",
   brandDescription: "Des essentiels bien choisis pour le quotidien.", helpAndContact: "Aide et contact",
+  mobileHome: {
+    catalog: "Catalogue", selection: "La sélection", today: "du jour", seeAll: "Tout voir", discover: "À découvrir",
+    item: "article", items: "articles", demoItems: "Articles de démo",
+    favorites: "Favoris", save: "Ajouter aux favoris", remove: "Retirer des favoris",
+    myFavorites: "Mes favoris", noFavorites: "Aucun favori pour le moment", browse: "Voir le catalogue",
+    filters: "Filtres et tri", allCategories: "Toutes", anyPrice: "Tous", cap: "Prix maximum",
+    featured: "Sélection", apply: "Afficher les produits", reset: "Réinitialiser", chooseCountry: "Choisissez un pays pour filtrer les prix dans sa devise.",
+    empty: "Touchez le cœur sur une photo pour garder cet article.", close: "Fermer", help: "Aide",
+  },
   hero: {
     selection: "La sélection DailyShop", line1: "Les essentiels,", line2: "bien choisis.",
     description: "Maison, tech, beauté et lifestyle. Des objets utiles et soignés, pour chaque jour.",
@@ -45,6 +54,15 @@ const fr = {
 
 const en: typeof fr = {
   home: "Home", skip: "Skip to content", search: "Search for a product", submitSearch: "Search",
+  mobileHome: {
+    catalog: "Catalog", selection: "The daily", today: "edit", seeAll: "See all", discover: "Discover more",
+    item: "item", items: "items", demoItems: "Demo items",
+    favorites: "Favorites", save: "Add to favorites", remove: "Remove from favorites",
+    myFavorites: "My favorites", noFavorites: "No favorites yet", browse: "Browse the catalog",
+    filters: "Filters and sorting", allCategories: "All", anyPrice: "Any", cap: "Maximum price",
+    featured: "Featured", apply: "Show products", reset: "Reset", chooseCountry: "Select a country to filter prices in its currency.",
+    empty: "Tap the heart on a photo to save the item.", close: "Close", help: "Help",
+  },
   navigation: "Main navigation", searchStore: "Search the store",
   country: "Country", language: "Language", allCountries: "All countries", soon: "Coming soon",
   allProducts: "All products", arrivals: "New arrivals", seeArrivals: "See new arrivals",

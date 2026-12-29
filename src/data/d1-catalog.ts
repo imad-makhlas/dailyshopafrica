@@ -1,5 +1,5 @@
 import "server-only";
-import { catalogPageSize, searchTerms, sortCategories, type CatalogFilters, type Category, type Listing, type Media, type ProviderKey } from "@/domain/catalog";
+import { catalogPageSize, searchTerms, sortCategories, type CatalogCategory, type CatalogFilters, type Listing, type Media, type ProviderKey } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
 import { getD1 } from "./d1";
 
@@ -55,47 +55,27 @@ export async function readMarkets() {
 
 export async function readCategories(code?: string) {
   const { results } = await getD1().prepare(`
-    SELECT DISTINCT c.slug, c.name, c.image
+    SELECT c.slug, c.name, c.image, COUNT(DISTINCT p.slug) AS productCount
     ${availableOffers} WHERE o.active = 1 ${code ? "AND o.marketCode = ?" : ""}
-  `).bind(...(code ? [code] : [])).all<Category>();
+    GROUP BY c.slug
+  `).bind(...(code ? [code] : [])).all<CatalogCategory>();
   return sortCategories(results);
 }
 
 export async function readHomeListings(code?: string) {
   const db = getD1();
-  const [popular, arrivals] = await db.batch<InternationalRow>(["popular", "isNew"].map((flag) => db.prepare(`
+  const query = (flag?: "popular" | "isNew") => db.prepare(`
     SELECT ${listingFields}, ${marketFields} ${availableOffers}
-    WHERE o.active = 1 AND o.${flag} = 1 ${code ? "AND o.marketCode = ?" : ""}
-    ORDER BY ${position}, o.marketCode LIMIT 4
-  `).bind(...(code ? [code] : []))));
-  return { popular: popular.results.map(toMarketListing), arrivals: arrivals.results.map(toMarketListing) };
-}
-
-export async function readCatalogPage(code: string, filters: CatalogFilters) {
-  const db = getD1();
-  const order = { featured: "o.popular DESC", new: "o.isNew DESC", "price-asc": "o.price ASC", "price-desc": "o.price DESC" };
-  const terms = searchTerms(filters.q);
-  const conditions = ["o.marketCode = ?", "o.active = 1"];
-  const params: string[] = [code];
-  if (filters.category) {
-    conditions.push("p.categorySlug = ?");
-    params.push(filters.category);
-  }
-  if (terms.length) {
-    conditions.push(allSearchTermsMatch);
-    params.push(JSON.stringify(terms));
-  }
-  const where = conditions.join(" AND ");
-  const [page, count] = await db.batch<ListingRow | { total: number }>([
-    db.prepare(`
-      SELECT ${listingFields} ${availableOffers} WHERE ${where}
-      ORDER BY ${order[filters.sort]}, ${position} LIMIT ? OFFSET ?
-    `).bind(...params, catalogPageSize, (filters.page - 1) * catalogPageSize),
-    db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
+    WHERE o.active = 1 ${flag ? `AND o.${flag} = 1` : ""} ${code ? "AND o.marketCode = ?" : ""}
+    ORDER BY ${flag ? "" : "o.popular DESC, o.isNew DESC,"} ${position}, o.marketCode LIMIT ?
+  `).bind(...(code ? [code] : []), flag ? 4 : catalogPageSize);
+  const [popular, arrivals, selection] = await db.batch<InternationalRow>([
+    query("popular"), query("isNew"), query(),
   ]);
   return {
-    listings: (page.results as ListingRow[]).map(toListing),
-    total: (count.results[0] as { total: number }).total,
+    popular: popular.results.map(toMarketListing),
+    arrivals: arrivals.results.map(toMarketListing),
+    selection: selection.results.map(toMarketListing),
   };
 }
 
@@ -107,38 +87,42 @@ export async function readListing(code: string, slug: string) {
   return row ? toListing(row) : undefined;
 }
 
-export async function readInternationalCatalog({ page, q, sort, category }: CatalogFilters) {
-  const db = getD1();
-  const terms = searchTerms(q);
+// Keep the complete mobile grid lightweight and omit internal offer and partner data.
+export async function readCatalogCards(filters: CatalogFilters, code?: string) {
+  const terms = searchTerms(filters.q);
   const conditions = ["o.active = 1"];
-  const params: string[] = [];
-  if (category) {
+  const params: (string | number)[] = [];
+  if (code) {
+    conditions.push("o.marketCode = ?");
+    params.push(code);
+  }
+  if (filters.category) {
     conditions.push("p.categorySlug = ?");
-    params.push(category);
+    params.push(filters.category);
+  }
+  if (filters.maxPrice) {
+    conditions.push("o.price <= ?");
+    params.push(filters.maxPrice);
   }
   if (terms.length) {
     conditions.push(allSearchTermsMatch);
     params.push(JSON.stringify(terms));
   }
-  const where = conditions.join(" AND ");
   const order = {
-    featured: "o.popular DESC, o.isNew DESC",
+    featured: code ? "o.popular DESC" : "o.popular DESC, o.isNew DESC",
     new: "o.isNew DESC",
     "price-asc": "m.currency, o.price ASC",
     "price-desc": "m.currency, o.price DESC",
   };
-  const [listings, count] = await db.batch<InternationalRow | { total: number }>([
-    db.prepare(`
-      SELECT ${listingFields}, ${marketFields}
-      ${availableOffers} WHERE ${where}
-      ORDER BY ${order[sort]}, o.marketCode, ${position} LIMIT ? OFFSET ?
-    `).bind(...params, catalogPageSize, (page - 1) * catalogPageSize),
-    db.prepare(`SELECT COUNT(*) AS total ${availableOffers} WHERE ${where}`).bind(...params),
-  ]);
-  return {
-    entries: (listings.results as InternationalRow[]).map(toMarketListing),
-    total: (count.results[0] as { total: number }).total,
-  };
+  const { results } = await getD1().prepare(`
+    SELECT o.price, o.isNew, p.slug, p.name, c.name AS categoryName,
+      m.code, m.name AS marketName, m.locale, m.currency,
+      (SELECT json_extract(value, '$.src') FROM json_each(p.media)
+       WHERE json_extract(value, '$.kind') = 'IMAGE' ORDER BY key LIMIT 1) AS image
+    ${availableOffers} WHERE ${conditions.join(" AND ")}
+    ORDER BY ${order[filters.sort]}, o.marketCode, ${position}
+  `).bind(...params).all<Pick<InternationalRow, "price" | "isNew" | "slug" | "name" | "categoryName" | "code" | "marketName" | "locale" | "currency"> & { image: string | null }>();
+  return results;
 }
 
 export async function readProductSuggestions(code: string, productSlug: string, categorySlug: string) {

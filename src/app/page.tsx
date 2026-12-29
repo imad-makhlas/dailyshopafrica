@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { StoreFooter, StoreHeader } from "@/components/storefront/chrome";
 import { StoreHome } from "@/components/storefront/store-home";
+import { MobileStoreHome } from "@/components/storefront/mobile-store-home";
+import mobileStyles from "@/components/storefront/mobile-store-home.module.css";
 import { StructuredData } from "@/components/storefront/structured-data";
 import { getHomeListings, getMarketCategories, getMarkets } from "@/data/storefront";
 import { getStorefrontLanguage } from "@/data/storefront-language";
@@ -29,14 +31,17 @@ export default async function Index({ searchParams }: PageProps<"/">) {
   }
   if (catalogQuery.size) redirect(`/products?${catalogQuery}`);
 
-  const [markets, categories, { popular, arrivals }] = await Promise.all([
+  const [markets, categories, { popular, arrivals, selection }] = await Promise.all([
     getMarkets(), getMarketCategories(), getHomeListings(),
   ]);
   return <>
     <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />
     <StoreHeader categories={categories} />
     <main id="contenu">
-      <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories} popular={popular} arrivals={arrivals} />
+      <div className={mobileStyles.desktopHome}>
+        <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories} popular={popular} arrivals={arrivals} responsiveHome />
+      </div>
+      <MobileStoreHome categories={categories} selection={selection} />
     </main>
     <StoreFooter markets={markets} />
   </>;

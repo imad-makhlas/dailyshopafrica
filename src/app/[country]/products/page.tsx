@@ -17,6 +17,6 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[co
 
 export default async function Catalog({ params, searchParams }: PageProps<"/[country]/products">) {
   const { country } = await params;
-  const [market, markets, categories, search] = await Promise.all([requireMarket(country), getMarkets(), getMarketCategories(), searchParams]);
+  const [market, markets, categories, search] = await Promise.all([requireMarket(country), getMarkets(), getMarketCategories(country), searchParams]);
   return <CatalogView market={market} markets={markets} categories={categories} search={search} />;
 }

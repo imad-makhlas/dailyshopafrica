@@ -4,6 +4,7 @@ import { extractProductColor, productPalette } from "../src/domain/product-theme
 test("homepage, market selector and accent-insensitive search", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".market-bar")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels,bien choisis.");
   await expect(page.getByRole("heading", { name: "Nos univers" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Produits populaires" })).toBeVisible();
@@ -39,7 +40,7 @@ test("homepage, market selector and accent-insensitive search", async ({ page, r
 });
 
 test("category and price sorting only show products in the selected market", async ({ page, request }) => {
-  await page.goto("/ci/categories/tech", { waitUntil: "domcontentloaded" });
+  await page.goto("/ci/categories/tech");
   const sortMenu = page.getByLabel("Trier par, Notre sélection");
   await sortMenu.focus();
   await page.keyboard.press("Enter");
@@ -63,13 +64,12 @@ test("header preferences select the market and remember the storefront language"
   await page.goto("/");
   const header = page.getByRole("banner");
   const marketBar = header.locator(".market-bar");
-  await expect(marketBar).toHaveText("Tous les pays");
-  await expect(marketBar.locator("svg")).toBeVisible();
+  await expect(marketBar).toBeHidden();
   const country = header.getByLabel("Pays, Tous les pays");
   const countryOption = header.getByRole("link", { name: "Côte d’Ivoire" });
   await country.click();
   await expect(countryOption).toBeVisible();
-  await page.getByRole("heading", { level: 1 }).click();
+  await page.getByRole("heading", { name: "La sélection du jour" }).click();
   await expect(countryOption).toBeHidden();
 
   const language = header.getByLabel("Langue, Français");
@@ -81,18 +81,20 @@ test("header preferences select the market and remember the storefront language"
   await language.click();
   await header.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Everyday essentials/);
-  await expect(marketBar).toHaveText("All countries");
+  await expect(page.getByRole("heading", { name: "The daily edit" })).toBeVisible();
+  await expect(marketBar).toBeHidden();
 
   await header.getByLabel("Country, All countries").click();
   await header.getByRole("link", { name: "Côte d’Ivoire" }).click();
   await expect(page).toHaveURL(/\/ci\/products$/);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All products");
-  await expect(marketBar).toHaveText("Côte d’Ivoire");
-  await expect(page.getByRole("form", { name: "Product filters" }).getByLabel("Country, Côte d’Ivoire")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Catalog");
+  await expect(marketBar).toBeHidden();
+  await expect(header.getByLabel("Country, Côte d’Ivoire")).toBeVisible();
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("DailyShop Africa. All rights reserved.");
+  await expect(footer.getByRole("link", { name: "Privacy" })).toBeHidden();
+  await footer.getByRole("button", { name: "Information" }).click();
   await footer.getByRole("link", { name: "Privacy" }).click();
   await expect(page).toHaveURL(/\/ci\/privacy$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
@@ -102,30 +104,110 @@ test("header preferences select the market and remember the storefront language"
   await expect(footer).toContainText("DailyShop Africa. Tous droits réservés.");
 });
 
-test("mobile filter menus show one checked choice and stay within the viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/ci/products?sort=new", { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Catégorie, Toutes les catégories").click();
-  const choices = page.getByRole("group", { name: "Catégorie", exact: true });
-  await expect(choices.getByRole("radio", { name: "Toutes les catégories" })).toBeChecked();
-  const categoryPanel = (await choices.boundingBox())!;
-  expect(categoryPanel.x).toBeGreaterThanOrEqual(0);
-  expect(categoryPanel.x + categoryPanel.width).toBeLessThanOrEqual(390);
-  await choices.getByText("Maison & déco", { exact: true }).click();
-  await expect(choices).toBeHidden();
-  await expect(page.getByLabel("Catégorie, Maison & déco")).toBeVisible();
+test("mobile homepage category photos and labels open matching results", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  const categories = page.getByRole("navigation", { name: "Nos univers" });
+  await expect(categories.getByRole("link")).toHaveCount(4);
+  const tech = categories.getByRole("link", { name: "Tech & accessoires" });
+  await tech.locator("img").click();
+  await expect(page).toHaveURL(/\/products\?category=tech$/);
+  await expect(page.locator("article h3")).toHaveText(["Casque sans fil Studio", "Enceinte Bluetooth Pocket"]);
+  await page.goBack();
+  await categories.getByText("Mode & lifestyle").click();
+  await expect(page).toHaveURL(/\/products\?category=lifestyle$/);
+  await expect(page.locator("article")).toHaveCount(3);
+});
 
-  await page.getByLabel("Trier par, Nouveautés").click();
-  const sort = page.getByRole("group", { name: "Trier par", exact: true });
-  await expect(sort.getByRole("radio", { name: "Nouveautés" })).toBeChecked();
-  const sortPanel = (await sort.boundingBox())!;
-  expect(sortPanel.x).toBeGreaterThanOrEqual(0);
-  expect(sortPanel.x + sortPanel.width).toBeLessThanOrEqual(390);
-  await page.getByRole("heading", { level: 1 }).click();
-  await expect(sort).toBeHidden();
-  await page.getByRole("button", { name: "Filtrer" }).click();
-  await expect(page).toHaveURL(/category=maison/);
-  await expect(page.getByText("2 produits", { exact: true })).toBeVisible();
+test("mobile homepage shows the catalog, remembers favorites, and opens help", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const selection = page.getByRole("region", { name: "La sélection du jour" });
+  const discovery = page.getByRole("region", { name: "À découvrir" });
+  await expect(selection.getByRole("article")).toHaveCount(2);
+  await expect(discovery.getByRole("article")).toHaveCount(6);
+  await expect(discovery.getByText("Articles de démo")).toBeVisible();
+  await expect(discovery.locator("details")).toHaveCount(0);
+  const photos = discovery.locator(".product-image");
+  const [left, right] = await Promise.all([photos.first().boundingBox(), photos.nth(1).boundingBox()]);
+  expect(left!.y).toBe(right!.y);
+  expect(left!.x).toBeLessThan(right!.x);
+  expect(left!.width).toBeCloseTo(left!.height, 0);
+  const heart = discovery.getByRole("button").first();
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  const nav = page.getByRole("navigation", { name: "Navigation principale" });
+  await expect(nav.getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
+  const product = "Casque sans fil Studio";
+  await selection.getByRole("button", { name: `Ajouter aux favoris · ${product}` }).click();
+  await page.reload();
+  await expect(selection.getByRole("button", { name: `Retirer des favoris · ${product}` })).toHaveAttribute("aria-pressed", "true");
+  await nav.getByRole("link", { name: /Favoris/ }).click();
+  await expect(page).toHaveURL(/\/favorites$/);
+  await expect(page.getByRole("heading", { name: "Mes favoris" })).toBeVisible();
+  await expect(page.locator("article a")).toHaveAttribute("href", "/ci/products/casque-studio");
+  await expect(page.getByText("1 article", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Retirer des favoris · ${product}` }).click();
+  await expect(page.getByRole("heading", { name: "Aucun favori pour le moment" })).toBeVisible();
+  await page.getByRole("link", { name: "Voir le catalogue" }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(nav.getByRole("link", { name: "Catalogue" })).toHaveAttribute("aria-current", "page");
+  const last = page.locator("article").last();
+  const name = await last.locator("h3").innerText();
+  await last.getByRole("button").click();
+  await expect(page.locator("article h3").first()).toHaveText(name);
+  await expect(nav.getByRole("link", { name: /Favoris/ })).toContainText("1");
+  await page.getByRole("button", { name: "Filtres des produits" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("Prix croissant").click();
+  await sheet.getByRole("button", { name: "Afficher les produits" }).click();
+  await expect(page).toHaveURL(/\/products\?sort=price-asc$/);
+  const prices = (await page.locator("article .product-price").allTextContents())
+    .map(text => Number(text.replace(/\D/g, "")));
+  expect(prices).toHaveLength(8);
+  expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  await nav.getByRole("link", { name: "Aide" }).click();
+  await expect(page.getByRole("heading", { name: "Besoin d’aide ?" })).toBeVisible();
+  await page.getByText("Où retrouver mes favoris ?").click();
+  await page.getByRole("link", { name: "Mes favoris" }).click();
+  await expect(page.locator("article h3")).toHaveText([name]);
+});
+
+test("mobile filter menus apply category, cap, sort and search, and reset", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ci/products");
+  const trigger = page.getByRole("button", { name: "Filtres des produits" });
+  const sheet = page.getByRole("dialog", { name: "Filtres et tri" });
+  await trigger.click();
+  await expect(sheet.getByRole("radio", { name: "Toutes", exact: true })).toBeChecked();
+  await page.mouse.click(15, 15);
+  await expect(sheet).toBeHidden();
+  await trigger.click();
+  await sheet.getByText("Tech & accessoires").click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await trigger.click();
+  await expect(sheet.getByRole("radio", { name: "Toutes", exact: true })).toBeChecked();
+  await sheet.getByText("Tech & accessoires").click();
+  await sheet.getByText(/15\s000 FCFA/).click();
+  await sheet.getByText("Prix croissant").click();
+  await sheet.getByRole("button", { name: "Afficher les produits" }).click();
+  await expect(page).toHaveURL(/\/ci\/products\?category=tech&maxPrice=15000&sort=price-asc$/);
+  await expect(page.locator("article h3")).toHaveText(["Enceinte Bluetooth Pocket"]);
+  await trigger.click();
+  await expect(sheet.getByRole("radio", { name: "Prix croissant" })).toBeChecked();
+  await sheet.getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page).toHaveURL(/\/ci\/products$/);
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await page.getByRole("searchbox").fill("casque");
+  await trigger.click();
+  await sheet.getByRole("button", { name: "Afficher les produits" }).click();
+  await expect(page).toHaveURL(/\/ci\/products\?q=casque$/);
+  await expect(page.locator("article h3")).toHaveText(["Casque sans fil Studio"]);
 });
 
 test("mobile storefront fits the viewport and navigates to a product", async ({ page }) => {
@@ -133,7 +215,7 @@ test("mobile storefront fits the viewport and navigates to a product", async ({ 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.getByRole("link", { name: "Explorer la boutique" }).click();
+  await page.getByRole("link", { name: "Tout voir", exact: true }).click();
   await expect(page).toHaveURL(/\/products$/);
   await page.getByRole("link", { name: /Casque sans fil Studio/ }).click();
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio$/);

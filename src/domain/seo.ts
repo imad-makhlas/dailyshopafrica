@@ -29,7 +29,7 @@ export function publicMetadata({ title, description, path, locale, images = [] }
 
 export function catalogMetadata(metadata: Parameters<typeof publicMetadata>[0], query: Record<string, unknown>, category?: string): Metadata {
   const filters = filtersSchema.parse({ ...query, category: category ?? query.category });
-  const filtered = Boolean(filters.q || (!category && filters.category) || filters.sort !== "featured");
+  const filtered = Boolean(filters.q || filters.maxPrice || (!category && filters.category) || filters.sort !== "featured");
   const path = !filtered && filters.page > 1 ? `${metadata.path}?page=${filters.page}` : metadata.path;
   const title = filters.page > 1 ? `${metadata.title} – page ${filters.page}` : metadata.title;
   const result = publicMetadata({ ...metadata, title, path });

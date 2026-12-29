@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { getStorefrontCopy } from "@/data/storefront-language";
 
-export async function StoreHero({ href }: { href: string }) {
+export async function StoreHero({ href, preload = true }: { href: string; preload?: boolean }) {
   const { hero } = await getStorefrontCopy();
   return <section className="hero" aria-labelledby="hero-title">
     <div className="hero-copy">
@@ -14,7 +14,7 @@ export async function StoreHero({ href }: { href: string }) {
       <Link className={buttonClass()} href={href}>{hero.explore} <ArrowRight size={17} aria-hidden /></Link>
     </div>
     <div className="hero-image">
-      <Image src="/images/hero.webp" alt={hero.image} fill preload sizes="(max-width: 720px) 94vw, (max-width: 1440px) 56vw, 735px" />
+      <Image src="/images/hero.webp" alt={hero.image} fill preload={preload} sizes="(max-width: 720px) 94vw, (max-width: 1440px) 56vw, 735px" />
     </div>
   </section>;
 }

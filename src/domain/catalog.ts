@@ -7,6 +7,7 @@ export type ProviderKey = (typeof providerKeys)[number];
 
 export type Media = { src: string; alt: string; kind: "IMAGE" | "VIDEO"; photoColor?: string; themeColor?: string };
 export type Category = { slug: string; name: string; image: string };
+export type CatalogCategory = Category & { productCount: number };
 export type Product = {
   slug: string;
   name: string;
@@ -28,10 +29,15 @@ export type Listing = {
 const homeCategoryOrder = ["maison", "tech", "beaute", "lifestyle"];
 
 export function listCategories(listings: Listing[]) {
-  return sortCategories([...new Map(listings.map(({ category }) => [category.slug, category])).values()]);
+  const categories = new Map<string, CatalogCategory>();
+  for (const { category } of listings) {
+    const count = categories.get(category.slug)?.productCount ?? 0;
+    categories.set(category.slug, { ...category, productCount: count + 1 });
+  }
+  return sortCategories([...categories.values()]);
 }
 
-export function sortCategories(categories: Category[]) {
+export function sortCategories<T extends Category>(categories: T[]) {
   const positions = new Map(homeCategoryOrder.map((slug, index) => [slug, index]));
   return [...categories]
     .sort((a, b) => (positions.get(a.slug) ?? positions.size) - (positions.get(b.slug) ?? positions.size) || a.name.localeCompare(b.name, "fr"));
@@ -74,6 +80,7 @@ export const filtersSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   category: z.string().regex(/^[a-z0-9-]{1,80}$/).catch(""),
   sort: z.enum(["featured", "new", "price-asc", "price-desc"]).catch("featured"),
+  maxPrice: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(10000).catch(1),
 });
 
@@ -84,7 +91,8 @@ export const searchTerms = (query: string) => normalizeSearch(query).split(/\s+/
 
 export function filterListings(listings: Listing[], filters: CatalogFilters) {
   const query = searchTerms(filters.q);
-  return listings.filter(({ category, product }) => {
+  return listings.filter(({ category, product, price }) => {
+    if (filters.maxPrice && price > filters.maxPrice) return false;
     const context = normalizeSearch(`${product.name} ${category.name} ${product.description}`);
     return (!filters.category || category.slug === filters.category) && query.every((term) => context.includes(term));
   }).sort((a, b) => {

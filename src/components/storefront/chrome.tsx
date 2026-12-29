@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { ArrowDownRight, Headphones, MapPin, Search, ShoppingBag } from "lucide-react";
+import { ArrowDownRight, Headphones, MapPin, ShoppingBag } from "lucide-react";
 import { getMarketCategories, getMarkets } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
 import { MarketFlag } from "./market-flag";
 import { StorePreferences } from "./store-preferences";
+import { MobileTabs } from "./mobile-tabs";
+import { StoreSearch } from "./store-search";
+import { FooterGroup } from "./footer-group";
 
 function Wordmark({ home, showIcon = true }: { home: string; showIcon?: boolean }) {
   return <Link className="wordmark" href="/" aria-label={`DailyShop Africa, ${home.toLowerCase()}`}>
@@ -50,10 +53,9 @@ export async function StoreHeader({ market, categories = [], search }: {
     </div>
     <div className="container-shell header-main">
       <Wordmark home={t.home} />
-      <form className="header-search" action={catalog} role="search" aria-label={t.searchStore}>
-        <button aria-label={t.submitSearch}><Search size={19} strokeWidth={1.7} aria-hidden /></button>
-        <input type="search" name="q" placeholder={`${t.search}…`} maxLength={100} aria-label={t.search} defaultValue={search} />
-      </form>
+      <StoreSearch categories={categories.map(({slug,name}) => ({slug,name}))} catalog={catalog} search={search}
+        market={market ?? (new Set(markets.map(item => item.currency)).size === 1 ? markets[0] : undefined)}
+        language={language} />
       <div className="header-actions">
         <StorePreferences
           market={market && { code: market.code, name: market.name }}
@@ -78,31 +80,34 @@ export async function StoreFooter({ market, markets = [] }: { market?: Market; m
   const [t, categories] = await Promise.all([getStorefrontCopy(), getMarketCategories(market?.code)]);
   const base = market ? `/${market.code}` : "";
   const footerMarkets = market ? [market] : markets;
-  return <footer className="site-footer">
-    <div className="container-shell">
-      <div className="footer-grid">
-        <div className="footer-brand"><Wordmark home={t.home} /><p>{t.brandDescription}</p></div>
-        <nav className="footer-links" aria-labelledby="footer-shop"><h2 id="footer-shop">{t.shop}</h2>
-          <Link href={base + "/products"}>{t.allProducts}</Link>
-          <Link href={base + "/products?sort=new"}>{t.arrivals}</Link>
-          {categories.slice(0, 3).map(({ slug, name }) => <Link key={slug} href={market ? `${base}/categories/${slug}` : `/products?category=${encodeURIComponent(slug)}`}>{name}</Link>)}
-        </nav>
-        <nav className="footer-links" id="service-client" aria-labelledby="footer-support"><h2 id="footer-support">{t.customerService}</h2>
-          {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
-            {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
-            <Link href={`/${code}/support`}>{t.help}</Link>
-            <Link href={`/${code}/contact`}>{t.contact}</Link>
-          </div>)}
-        </nav>
-        {footerMarkets.length > 0 && <nav className="footer-links" aria-labelledby="footer-info"><h2 id="footer-info">{t.information}</h2>
-          {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
-            {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
-            <Link href={`/${code}/privacy`}>{t.privacy}</Link>
-            <Link href={`/${code}/terms`}>{t.terms}</Link>
-          </div>)}
-        </nav>}
+  return <>
+    <MobileTabs copy={t.mobileHome} label={t.navigation} home={t.home} base={base} />
+    <footer className="site-footer">
+      <div className="container-shell">
+        <div className="footer-grid">
+          <div className="footer-brand"><Wordmark home={t.home} /><p>{t.brandDescription}</p></div>
+          <FooterGroup title={t.shop}>
+            <Link href={base + "/products"}>{t.allProducts}</Link>
+            <Link href={base + "/products?sort=new"}>{t.arrivals}</Link>
+            {categories.slice(0, 3).map(({ slug, name }) => <Link key={slug} href={market ? `${base}/categories/${slug}` : `/products?category=${encodeURIComponent(slug)}`}>{name}</Link>)}
+          </FooterGroup>
+          <FooterGroup id="service-client" title={t.customerService}>
+            {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
+              {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
+              <Link href={`/${code}/support`}>{t.help}</Link>
+              <Link href={`/${code}/contact`}>{t.contact}</Link>
+            </div>)}
+          </FooterGroup>
+          {footerMarkets.length > 0 && <FooterGroup title={t.information}>
+            {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
+              {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
+              <Link href={`/${code}/privacy`}>{t.privacy}</Link>
+              <Link href={`/${code}/terms`}>{t.terms}</Link>
+            </div>)}
+          </FooterGroup>}
+        </div>
+        <div className="footer-bottom"><small>© {new Date().getFullYear()} DailyShop Africa. {t.copyright}</small></div>
       </div>
-      <div className="footer-bottom"><small>© {new Date().getFullYear()} DailyShop Africa. {t.copyright}</small></div>
-    </div>
-  </footer>;
+    </footer>
+  </>;
 }

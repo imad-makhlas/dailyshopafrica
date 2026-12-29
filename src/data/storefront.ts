@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters, type Listing } from "@/domain/catalog";
 import { demoMarket, marketHomePath, type Market } from "@/domain/markets";
 import { usesD1 } from "./d1";
-import { readCampaign, readCatalogPage, readCategories, readHomeListings, readInternationalCatalog, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
+import { readCampaign, readCatalogCards, readCategories, readHomeListings, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
 
 function localListings(code: string) {
@@ -29,28 +29,22 @@ export const getHomeListings = cache(async (code?: string) => {
   return {
     popular: listings.filter(({ listing }) => listing.popular).slice(0, 4),
     arrivals: listings.filter(({ listing }) => listing.isNew).slice(0, 4),
+    selection: listings.sort((a, b) => Number(b.listing.popular) - Number(a.listing.popular)
+      || Number(b.listing.isNew) - Number(a.listing.isNew)).slice(0, catalogPageSize),
   };
 });
-
-export async function getCatalogPage(code: string, filters: CatalogFilters) {
-  if (usesD1()) return readCatalogPage(code, filters);
-  const skip = (filters.page - 1) * catalogPageSize;
-  const listings = filterListings(localListings(code), filters);
-  return { listings: listings.slice(skip, skip + catalogPageSize), total: listings.length };
-}
 
 export const getListing = cache(async (code: string, slug: string) => {
   return usesD1() ? readListing(code, slug) : localListings(code).find(({ product }) => product.slug === slug);
 });
 
-export async function getInternationalCatalog(filters: CatalogFilters) {
-  if (usesD1()) return readInternationalCatalog(filters);
-  const listings = filterListings(demoListings, filters);
-  const start = (filters.page - 1) * catalogPageSize;
-  return {
-    entries: listings.slice(start, start + catalogPageSize).map((listing) => ({ listing, market: demoMarket })),
-    total: listings.length,
-  };
+export async function getCatalogCards(filters: CatalogFilters, code?: string) {
+  if (usesD1()) return readCatalogCards(filters, code);
+  return filterListings(localListings(code ?? demoMarket.code), filters).map(({ product, price, isNew, category }) => ({
+    slug: product.slug, name: product.name, categoryName: category.name, price, isNew: Number(isNew),
+    image: product.media.find(({ kind }) => kind === "IMAGE")?.src ?? null,
+    code: demoMarket.code, marketName: demoMarket.name, locale: demoMarket.locale, currency: demoMarket.currency,
+  }));
 }
 
 function parseCampaignConfig(config: string) {

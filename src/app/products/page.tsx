@@ -20,13 +20,14 @@ export async function generateMetadata({ searchParams }: PageProps<"/products">)
 
 export default async function Catalog({ searchParams }: PageProps<"/products">) {
   const [markets, categories, search] = await Promise.all([getMarkets(), getMarketCategories(), searchParams]);
-  const { q, sort, category, page } = filtersSchema.parse(search);
+  const { q, sort, category, page, maxPrice } = filtersSchema.parse(search);
   const country = markets.find(({ code }) => code === search.country)?.code;
   if (country) {
     const query = new URLSearchParams();
     if (q) query.set("q", q);
     if (category) query.set("category", category);
     if (sort !== "featured") query.set("sort", sort);
+    if (maxPrice) query.set("maxPrice", String(maxPrice));
     if (page > 1) query.set("page", String(page));
     redirect(`/${country}/products${query.size ? `?${query}` : ""}`);
   }

@@ -8,12 +8,13 @@ import { StoreHero } from "./store-hero";
 
 type MarketListing = { listing: Listing; market: Market };
 
-export async function StoreHome({ market, supportMarket, categories, popular, arrivals }: {
+export async function StoreHome({ market, supportMarket, categories, popular, arrivals, responsiveHome = false }: {
   market?: Market;
   supportMarket?: Market;
   categories: Category[];
   popular: MarketListing[];
   arrivals: MarketListing[];
+  responsiveHome?: boolean;
 }) {
   const t = await getStorefrontCopy();
   const sections = t.homeSections;
@@ -21,7 +22,7 @@ export async function StoreHome({ market, supportMarket, categories, popular, ar
   const supportCode = (market ?? supportMarket)?.code;
   const support = supportCode ? `/${supportCode}/support` : "#service-client";
   return <div className="container-shell home">
-    <StoreHero href={products} />
+    <StoreHero href={products} preload={!responsiveHome} />
 
     <section className="home-section" aria-labelledby="categories">
       <div className="section-heading">
