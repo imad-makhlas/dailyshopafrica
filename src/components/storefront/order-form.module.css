@@ -33,3 +33,24 @@
 .form[data-embedded] .prices output { font-size: clamp(1.28rem, 1.85vw, 1.65rem); }
 .form[data-embedded] .submit { position: relative; min-height: 59px; padding-inline: 44px; font-weight: 700; font-size: 1.05rem; }
 .form[data-embedded] .submit svg { position: absolute; inset-inline-end: 20px; }
+.quantity button { display: none; }
+
+@media (max-width: 740px) {
+  .form[data-embedded] { margin-top: 14px; gap: 16px; }
+  .form[data-embedded] .previewNote { font-size: .84rem; color: #50655e; opacity: 1; }
+  .form[data-embedded] .fields :global(.field) { font-size: .9rem; gap: 6px; }
+  .form[data-embedded] .fields input { border-radius: 10px; }
+  .form[data-embedded] .quantity { grid-template-columns: 1fr auto; align-items: center; }
+  .form[data-embedded] .quantity > div {
+    display: grid; grid-template-columns: 44px 48px 44px; align-items: center;
+    border: 1px solid var(--product-border); border-radius: 12px;
+  }
+  .form[data-embedded] .quantity button { display: grid; place-items: center; height: 44px; touch-action: manipulation; }
+  .quantity button:disabled { opacity: .35; cursor: default; }
+  .form[data-embedded] .fields .quantity input[type="number"] {
+    min-height: 44px; border: 0; font-weight: 650; padding: 0; text-align: center; appearance: textfield;
+  }
+  .quantity input::-webkit-inner-spin-button, .quantity input::-webkit-outer-spin-button { appearance: none; }
+  .form[data-embedded] .prices { padding-top: 16px; }
+  .form[data-embedded] .submit { min-height: 54px; border-radius: 12px; }
+}

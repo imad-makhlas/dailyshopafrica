@@ -44,6 +44,10 @@ function luminance(color: string) {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 }
 
+export function isPaleBackground(background: string) {
+  return rgb(background).every(channel => channel >= 220);
+}
+
 export function readableText(background: string, preferred: string) {
   const lightness = luminance(background);
   const text = luminance(preferred);

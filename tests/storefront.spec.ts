@@ -170,7 +170,9 @@ test("standard product pages share the landing layout on a white background acro
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await expect(page.getByRole("link", { name: "Commander", exact: true })).toHaveAttribute("href", "#commande");
+    const orderLink = page.getByRole("link", { name: "Commander", exact: true });
+    await expect(orderLink).toHaveAttribute("href", "#commande");
+    await expect(orderLink.locator("svg.lucide-shopping-bag")).toBeVisible();
     await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
   }
   await page.getByRole("link", { name: "Commander", exact: true }).click();
@@ -192,6 +194,33 @@ test("standard product pages share the landing layout on a white background acro
   const campaignPhoto = page.getByRole("img", { name: "Lampe de table Aura", exact: true });
   await expect(campaignPhoto.locator("..")).toHaveCSS("background-image", "none");
   await expect(campaignPhoto).toHaveCSS("padding", "0px");
+});
+
+test("mobile campaign photos expand and touch controls respect order limits", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/ci/landing/lampe-aura");
+  const enlarge = page.getByRole("button", { name: "Agrandir la photo" });
+  await enlarge.click();
+  await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(enlarge).toBeFocused();
+  const orderLink = page.locator('a[href="#commande"]');
+  await expect(orderLink.locator("svg.lucide-shopping-bag")).toBeVisible();
+  await orderLink.click();
+  await expect(page).toHaveURL(/#commande$/);
+  const minus = page.getByRole("button", { name: "Retirer une unité" });
+  const plus = page.getByRole("button", { name: "Ajouter une unité" });
+  const total = page.locator("#commande output");
+  const initial = await total.innerText();
+  await expect(minus).toBeDisabled();
+  await plus.click();
+  await expect(page.getByLabel("Quantité")).toHaveValue("2");
+  await expect(total).not.toHaveText(initial);
+  await minus.click();
+  await expect(total).toHaveText(initial);
+  await page.getByLabel("Quantité").fill("5");
+  await expect(plus).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test("product color extraction excludes the backdrop and campaign text stays legible", () => {

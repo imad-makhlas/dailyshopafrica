@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import { submitOrder } from "./order-actions";
 import { Button } from "@/components/ui/button";
 import { maxOrderQuantity, orderQuantitySchema, type Attribution, type OrderFormState } from "@/domain/order";
@@ -27,6 +27,7 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
   const hints = placeholders[market.code];
   const quantity = orderQuantitySchema.safeParse(fields.quantity);
   const quantityId = useId();
+  const count = quantity.success ? quantity.data : undefined;
   return <form action={action} className={`order-form ${styles.form}`} data-embedded={embedded ? "" : undefined}>
     <input type="hidden" name="reference" value={reference} />
     {entries.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
@@ -36,7 +37,16 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
       <label className="field">{copy.phone}<input type="tel" name="phone" required maxLength={20} autoComplete="off" placeholder={`${copy.example} ${hints?.phone ?? "0100000000"}`} value={fields.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
       <div className={styles.lastRow}>
         <label className="field">{copy.city}<input name="city" required minLength={2} maxLength={100} placeholder={hints ? `${copy.example} ${hints.city}` : copy.cityHint} value={fields.city} onChange={(event) => setField("city", event.target.value)} /></label>
-        <label className="field">{copy.quantity}<input id={quantityId} type="number" name="quantity" required min={1} max={maxOrderQuantity} step={1} inputMode="numeric" value={fields.quantity} onChange={(event) => setField("quantity", event.target.value)} /></label>
+        <div className={`field ${styles.quantity}`}>
+          <label htmlFor={quantityId}>{copy.quantity}</label>
+          <div>
+            <button type="button" aria-label={copy.decrease} disabled={count === 1}
+              onClick={() => setField("quantity", String(count ? count - 1 : 1))}><Minus size={18} aria-hidden /></button>
+            <input id={quantityId} type="number" name="quantity" required min={1} max={maxOrderQuantity} step={1} inputMode="numeric" value={fields.quantity} onChange={(event) => setField("quantity", event.target.value)} />
+            <button type="button" aria-label={copy.increase} disabled={count === maxOrderQuantity}
+              onClick={() => setField("quantity", String(count ? count + 1 : 1))}><Plus size={18} aria-hidden /></button>
+          </div>
+        </div>
       </div>
     </fieldset>
     <dl className={styles.prices}>

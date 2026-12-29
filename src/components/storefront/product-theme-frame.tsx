@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import type { Campaign } from "@/domain/catalog";
-import { productPalette, type Palette, type ThemeOverrides } from "@/domain/product-theme";
+import { isPaleBackground, productPalette, type Palette, type ThemeOverrides } from "@/domain/product-theme";
 import { samplePhotoColor } from "@/lib/photo-color";
 
 type AutomaticTheme = { src: string; category: string; overrides: ThemeOverrides };
@@ -32,6 +32,7 @@ export function ProductThemeFrame({ className, palette, automatic, layout, font,
   }
 
   return <article className={className} style={style} data-layout={layout}
+    data-pale={isPaleBackground(theme.background) ? "" : undefined}
     data-campaign={layout === "STANDARD" ? undefined : ""} data-font={font} data-motion={motion ? "on" : undefined}>
     <PhotoTheme.Provider value={automatic ? applyPhotoColor : undefined}>{children}</PhotoTheme.Provider>
   </article>;

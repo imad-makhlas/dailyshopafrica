@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Gift, Package, Sparkles } from "lucide-react";
+import { ArrowRight, Gift, Package, ShoppingBag, Sparkles } from "lucide-react";
 import { ProductCard } from "@/components/storefront/cards";
 import { OrderForm } from "@/components/storefront/order-form";
 import { ProductMedia } from "@/components/storefront/product-media";
@@ -64,13 +64,15 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     <div className={`product-page-shell ${styles.hero}`}>
       <div className={styles.heroMedia}><ProductMedia media={media} copy={t.product} /></div>
       <header className={styles.heroCopy}>
-        <p className={styles.eyebrow}>{campaign ? `${product.name} · ${category.name}` : category.name}</p>
+        <p className={styles.eyebrow}>{campaign && <span>{product.name} · </span>}{category.name}</p>
         <h1>{campaign?.title ?? product.name}</h1>
         {campaign?.subtitle && <p className={styles.subtitle}>{campaign.subtitle}</p>}
         <p className={styles.intro}>{description}</p>
         <p className={`${styles.price} detail-price`}>{formattedPrice}</p>
         <a className={styles.cta} href="#commande">
-          {actionLabel} <ArrowRight size={19} aria-hidden />
+          <ShoppingBag size={20} strokeWidth={1.75} aria-hidden />
+          <span>{actionLabel}</span>
+          <ArrowRight className={styles.ctaArrow} size={19} aria-hidden />
         </a>
       </header>
     </div>
