@@ -18,7 +18,6 @@ export async function generateMetadata() {
       : "Découvrez la sélection DailyShop Africa pour le quotidien, les nouveautés et les offres disponibles dans votre pays.",
     path: "/",
     locale: language,
-    images: [{ src: "/images/hero.webp", alt: title, kind: "IMAGE" }],
   });
 }
 
@@ -39,7 +38,7 @@ export default async function Index({ searchParams }: PageProps<"/">) {
     <StoreHeader categories={categories} />
     <main id="contenu">
       <div className={mobileStyles.desktopHome}>
-        <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories} popular={popular} arrivals={arrivals} responsiveHome />
+        <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories} popular={popular} arrivals={arrivals} selection={selection} />
       </div>
       <MobileStoreHome categories={categories} selection={selection} />
     </main>

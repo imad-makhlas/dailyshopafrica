@@ -16,9 +16,9 @@ const fr = {
     empty: "Touchez le cœur sur une photo pour garder cet article.", close: "Fermer", help: "Aide",
   },
   hero: {
-    selection: "La sélection DailyShop", line1: "Les essentiels,", line2: "bien choisis.",
-    description: "Maison, tech, beauté et lifestyle. Des objets utiles et soignés, pour chaque jour.",
-    explore: "Explorer la boutique", image: "Céramique et linge écru baignés de lumière naturelle",
+    title: "Les essentiels,", emphasis: "bien choisis.",
+    description: "Maison, tech, beauté et accessoires pour le quotidien.",
+    explore: "Explorer la boutique",
   },
   homeSections: {
     categories: "Nos univers", explore: "Tout explorer", empty: "La sélection sera publiée ici.",
@@ -70,9 +70,9 @@ const en: typeof fr = {
   information: "Information", privacy: "Privacy", terms: "Terms and conditions", copyright: "All rights reserved.",
   brandDescription: "Well-chosen essentials for everyday life.", helpAndContact: "Help and contact",
   hero: {
-    selection: "The DailyShop edit", line1: "Everyday essentials,", line2: "well chosen.",
-    description: "Home, tech, beauty and lifestyle. Thoughtfully chosen products for every day.",
-    explore: "Explore the shop", image: "Ceramics and natural linen in soft daylight",
+    title: "Everyday essentials,", emphasis: "well chosen.",
+    description: "Home, tech, beauty and accessories for every day.",
+    explore: "Explore the shop",
   },
   homeSections: {
     categories: "Shop by category", explore: "Explore all", empty: "The selection will appear here.",

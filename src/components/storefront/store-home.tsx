@@ -2,27 +2,36 @@ import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { getStorefrontCopy } from "@/data/storefront-language";
 import type { Category, Listing } from "@/domain/catalog";
-import type { Market } from "@/domain/markets";
+import { formatPrice, type Market } from "@/domain/markets";
 import { CategoryCard, ProductCard } from "./cards";
 import { StoreHero } from "./store-hero";
 
 type MarketListing = { listing: Listing; market: Market };
 
-export async function StoreHome({ market, supportMarket, categories, popular, arrivals, responsiveHome = false }: {
+export async function StoreHome({ market, supportMarket, categories, popular, arrivals, selection }: {
   market?: Market;
   supportMarket?: Market;
   categories: Category[];
   popular: MarketListing[];
   arrivals: MarketListing[];
-  responsiveHome?: boolean;
+  selection: MarketListing[];
 }) {
   const t = await getStorefrontCopy();
   const sections = t.homeSections;
   const products = market ? `/${market.code}/products` : "/products";
   const supportCode = (market ?? supportMarket)?.code;
   const support = supportCode ? `/${supportCode}/support` : "#service-client";
+  const featuredOffer = selection.find(({ listing }) => listing.product.media.some(({ kind }) => kind === "IMAGE"));
+  const featuredImage = featuredOffer?.listing.product.media.find(({ kind }) => kind === "IMAGE");
+  const featured = featuredOffer && featuredImage ? {
+    name: featuredOffer.listing.product.name,
+    category: featuredOffer.listing.category.name,
+    price: formatPrice(featuredOffer.listing.price, featuredOffer.market),
+    image: featuredImage.src,
+    href: `/${featuredOffer.market.code}/products/${featuredOffer.listing.product.slug}`,
+  } : undefined;
   return <div className="container-shell home">
-    <StoreHero href={products} preload={!responsiveHome} />
+    <StoreHero href={products} featured={featured} />
 
     <section className="home-section" aria-labelledby="categories">
       <div className="section-heading">

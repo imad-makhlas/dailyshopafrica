@@ -17,15 +17,14 @@ export async function generateMetadata({ params }: PageProps<"/[country]">): Pro
       : `Découvrez les produits et nouveautés de DailyShop Africa pour ${market.name}.`,
     path,
     locale: market.locale,
-    images: [{ src: "/images/hero.webp", alt: "La sélection DailyShop Africa", kind: "IMAGE" }],
   });
 }
 
 export default async function Home({ params }: PageProps<"/[country]">) {
   const { country } = await params;
   if (marketHomePath(country) === "/") notFound();
-  const [market, categories, { popular, arrivals }] = await Promise.all([
+  const [market, categories, { popular, arrivals, selection }] = await Promise.all([
     requireMarket(country), getMarketCategories(country), getHomeListings(country),
   ]);
-  return <StoreHome market={market} categories={categories} popular={popular} arrivals={arrivals} />;
+  return <StoreHome market={market} categories={categories} popular={popular} arrivals={arrivals} selection={selection} />;
 }
