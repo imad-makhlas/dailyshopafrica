@@ -44,7 +44,7 @@ export function isCampaignVideo(src: string) {
   return Boolean(url?.protocol === "https:" && !url.username && !url.password && /\.(mp4|webm)$/i.test(url.pathname));
 }
 const campaignMediaSchema = z.object({
-  src: z.string(), alt: z.string(), kind: z.enum(["IMAGE", "VIDEO"]),
+  src: z.string(), alt: z.string(), kind: z.enum(["IMAGE", "VIDEO"]), photoColor: colorSchema.optional(),
 }).refine(({ src, kind }) => kind === "VIDEO" ? isCampaignVideo(src)
   : (legacyProductMediaPattern.test(src) && !isProductVideo(src))
     || (src.startsWith(productPhotoPrefix) && productPhotoKeyPattern.test(src.slice(productPhotoPrefix.length))));

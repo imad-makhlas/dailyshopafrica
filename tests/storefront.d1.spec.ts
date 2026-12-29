@@ -2,6 +2,14 @@ import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { testAdmin } from "../playwright.d1.config";
+import { productPalette } from "../src/domain/product-theme";
+
+function executeLocalD1(statement: string) {
+  return JSON.parse(execFileSync(process.execPath, [
+    "node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--env", "local", "--local",
+    "--persist-to", ".wrangler/d1-test-state", "--json", "--command", statement,
+  ], { encoding: "utf8", timeout: 20000 }));
+}
 
 test("D1 powers catalog search, authorized edits and simulated checkout", async ({ page, baseURL }) => {
   const anonymousAdmin = await fetch(new URL("/admin", baseURL));
@@ -46,10 +54,7 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aperçu terminé.");
   const reference = new URL(page.url()).searchParams.get("ref");
   if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
-  const [result] = JSON.parse(execFileSync(process.execPath, [
-    "node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--env", "local", "--local",
-    "--persist-to", ".wrangler/d1-test-state", "--json", "--command", `SELECT * FROM orders WHERE reference = '${reference}'`,
-  ], { encoding: "utf8", timeout: 20000 }));
+  const [result] = executeLocalD1(`SELECT * FROM orders WHERE reference = '${reference}'`);
   const [order] = result.results;
   expect(order).toMatchObject({ status: "MOCK_ACCEPTED", offerId, attribution: '{"utm_source":"integration"}' });
   expect(order).not.toHaveProperty("phone");
@@ -96,6 +101,7 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await page.getByLabel("Titre", { exact: true }).fill("Un angle de campagne inédit");
   await page.getByLabel("Texte d’introduction").fill("Une présentation dédiée à cette offre.");
   await page.getByLabel("Texte du bouton").fill("Découvrir l’offre Studio");
+  await page.getByLabel("Choisir des photos").setInputFiles("public/images/lampe-aura.webp");
   await page.getByLabel("Avantages propres à la campagne").fill("Présentation spécifique");
   await page.getByText("Couleurs de la campagne", { exact: true }).click();
   await page.getByLabel("Fond", { exact: true }).fill("#ead9cf");
@@ -107,7 +113,21 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await expect(page.getByRole("link", { name: "Découvrir l’offre Studio" })).toHaveAttribute("href", "#commande");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
   await expect(page.getByText("Présentation spécifique")).toBeVisible();
-  await expect(page.locator("article[data-layout]")).toHaveCSS("background-color", "rgb(234, 217, 207)");
+  const campaignArticle = page.locator("article[data-layout]");
+  await expect(campaignArticle).toHaveCSS("background-color", "rgb(234, 217, 207)");
+  const [{ results: [{ color }] }] = executeLocalD1(`SELECT json_extract(config, '$.media[0].photoColor') AS color FROM campaigns WHERE slug = '${campaignSlug}'`);
+  expect(color).toMatch(/^#[a-f0-9]{6}$/i);
+  const button = productPalette("tech", color).button;
+  await expect(campaignArticle).toHaveCSS("--product-button", button);
+
+  executeLocalD1(`UPDATE campaigns SET config = json_remove(config, '$.media[0].photoColor') WHERE slug = '${campaignSlug}'`);
+  await page.reload();
+  await expect.poll(async () => {
+    const sampled = await campaignArticle.evaluate((article) => getComputedStyle(article).getPropertyValue("--product-button").trim());
+    const deltas = [1, 3, 5].map((index) => Math.abs(parseInt(sampled.slice(index, index + 2), 16) - parseInt(button.slice(index, index + 2), 16)));
+    return Math.max(...deltas);
+  }).toBeLessThanOrEqual(8);
+  await expect(campaignArticle).toHaveCSS("background-color", "rgb(234, 217, 207)");
   await page.goto("/ci/landing/casque-studio");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://dailyshopafrica.store/ci/landing/casque-studio");

@@ -30,6 +30,7 @@ const fields = z.discriminatedUnion("section", [
   z.object({
     section: z.literal("campaigns"), recordId: short.optional(), offerId: short, slug, published: checked,
     campaignMedia: z.string().max(1000), video: z.string().trim().max(600).refine((value) => !value || isCampaignVideo(value)),
+    photoColor: optionalColor,
     details: z.string().trim().max(1500), benefits: z.string().max(1812),
     mobileOrder: z.enum(["DETAILS", "ORDER"]), motion: checked,
   }).extend(campaignSchema.pick({ layout: true, title: true, subtitle: true, intro: true, actionLabel: true, font: true }).shape),
@@ -98,7 +99,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "campaigns": {
-        const { recordId, offerId, slug, published, campaignMedia, video, title, details, benefits } = data.data;
+        const { recordId, offerId, slug, published, campaignMedia, video, title, details, benefits, photoColor: analyzedColor } = data.data;
         const theme = Object.fromEntries(themeKeys.flatMap((key) => {
           const value = formData.get(`theme-${key}`);
           return typeof value === "string" && value.trim() ? [[key, value.trim()]] : [];
@@ -107,13 +108,18 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         if (!parsed.success) return { message: "Vérifiez les couleurs hexadécimales et les détails de la campagne." };
         const result = await saveCatalogMedia(campaignMedia, formData);
         if ("message" in result) return result;
-        const media: Media[] = result.paths.map((src) => ({ src, alt: title, kind: isProductVideo(src) ? "VIDEO" : "IMAGE" }));
+        const primary = result.paths.find((src) => !isProductVideo(src));
+        const media: Media[] = result.paths.map((src) => ({
+          src, alt: title, kind: isProductVideo(src) ? "VIDEO" : "IMAGE",
+          ...(src === primary ? { photoColor: analyzedColor } : {}),
+        }));
         if (video) media.push({ src: video, alt: title, kind: "VIDEO" });
         const config = { ...parsed.data, media };
         if (!(await db.saveCampaign(recordId ?? randomUUID(), offerId, slug, config, published, Boolean(recordId)))) {
           return { message: "L’offre est introuvable ou ce slug est déjà utilisé dans ce pays." };
         }
         savedMedia = result.paths;
+        photoColor = primary ? analyzedColor : undefined;
         break;
       }
     }

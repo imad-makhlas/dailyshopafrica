@@ -7,7 +7,7 @@ export const themeKeys = [
 ] as const;
 
 export type ThemeOverrides = Partial<Record<(typeof themeKeys)[number], string>>;
-type Palette = Record<(typeof themeKeys)[number], string> & {
+export type Palette = Record<(typeof themeKeys)[number], string> & {
   surfaceText: string;
   buttonText: string;
   hoverText: string;
@@ -131,9 +131,13 @@ export function extractProductColor(pixels: Uint8ClampedArray, width: number, he
       colors.set(key, entry);
     }
   }
-  const dominant = [...colors.values()].sort((a, b) => b.weight - a.weight)[0];
-  if (dominant && dominant.weight > width * height * 0.004) {
-    const [r, g, b] = dominant.sum;
-    return hex([r / dominant.weight, g / dominant.weight, b / dominant.weight]);
-  }
+  const clusters = [...colors.values()].sort((a, b) => b.weight - a.weight);
+  const [dominant] = clusters;
+  if (!dominant || dominant.weight <= width * height * 0.004) return;
+
+  // Prefer a substantial product color over gray highlights or dark shadows.
+  const color = clusters.find(({ weight, sum }) => weight >= Math.max(dominant.weight / 4, width * height * 0.004)
+    && Math.max(...sum) - Math.min(...sum) >= 14 * weight) ?? dominant;
+  const [r, g, b] = color.sum;
+  return hex([r / color.weight, g / color.weight, b / color.weight]);
 }

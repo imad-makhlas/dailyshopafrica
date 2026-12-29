@@ -1,4 +1,4 @@
-import { extractProductColor } from "@/domain/product-theme";
+import { samplePhotoColor } from "@/lib/photo-color";
 import type { AdminPhoto } from "./photo-field";
 
 export async function readPhotoColor(photo: AdminPhoto) {
@@ -10,14 +10,7 @@ export async function readPhotoColor(photo: AdminPhoto) {
     if (!file) return;
     const bitmap = await createImageBitmap(file);
     try {
-      const canvas = document.createElement("canvas");
-      const scale = 56 / Math.max(bitmap.width, bitmap.height);
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (!context) return;
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return extractProductColor(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      return samplePhotoColor(bitmap, bitmap.width, bitmap.height);
     } finally {
       bitmap.close();
     }

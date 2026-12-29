@@ -37,7 +37,7 @@ export function AdminForm({ section, fields, recordId }: { section: string; fiel
       return token;
     });
     data.set(mediaField.name, paths.join("\n"));
-    if (section === "products") {
+    if (section === "products" || section === "campaigns") {
       const primary = photos.find(({ src }) => !isProductVideo(src));
       if (primary) {
         const previousPrimary = previous.media?.find((src) => !isProductVideo(src));
@@ -74,7 +74,7 @@ export function AdminForm({ section, fields, recordId }: { section: string; fiel
     {fields.filter(({ themeOption }) => !themeOption).map(renderField)}
     {themeOptions.length > 0 && <details className="admin-field-wide">
       <summary>Couleurs de la campagne</summary>
-      <p className="muted mt-2 text-sm">Les champs vides reprennent les couleurs du produit.</p>
+      <p className="muted mt-2 text-sm">Les champs vides s’adaptent automatiquement à la photo utilisée.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">{themeOptions.map(renderField)}</div>
     </details>}
     <div className="admin-form-footer">

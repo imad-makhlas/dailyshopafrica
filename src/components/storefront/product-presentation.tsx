@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Gift, Package, Sparkles } from "lucide-react";
 import { ProductCard } from "@/components/storefront/cards";
 import { OrderForm } from "@/components/storefront/order-form";
 import { ProductMedia } from "@/components/storefront/product-media";
+import { ProductThemeFrame } from "@/components/storefront/product-theme-frame";
 import { StructuredData } from "@/components/storefront/structured-data";
 import { getProductSuggestions } from "@/data/storefront";
 import { getStorefrontCopy } from "@/data/storefront-language";
@@ -34,13 +34,6 @@ export async function ProductPresentation({ listing, market, campaign, path, att
 }) {
   const { product, category, price } = listing;
   const [suggestions, t] = await Promise.all([getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy()]);
-  const primary = campaign && product.media.find(({ kind }) => kind === "IMAGE");
-  const palette = campaign ? productPalette(product.categorySlug, primary?.themeColor ?? primary?.photoColor, {
-    background: campaign.background,
-    foreground: campaign.foreground,
-    ...campaign.theme,
-  }) : standardPalette;
-  const theme = Object.fromEntries(Object.entries(palette).map(([key, value]) => [`--product-${key}`, value])) as CSSProperties;
   const base = `/${market.code}`;
   const description = campaign?.intro ?? summary(product.description);
   const details = campaign?.details || (description !== product.description ? product.description : undefined);
@@ -49,12 +42,20 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   const media = campaignMedia.some(({ kind }) => kind === "IMAGE") ? campaignMedia
     : [...new Map([...product.media, ...campaignMedia].map((item) => [item.src, item])).values()];
   const previewPhoto = media.find(({ kind }) => kind === "IMAGE");
+  const primary = campaign && product.media.find(({ kind }) => kind === "IMAGE");
+  const savedColor = primary?.themeColor ?? previewPhoto?.photoColor
+    ?? (previewPhoto?.src === primary?.src ? primary?.photoColor : undefined);
+  const overrides = { background: campaign?.background, foreground: campaign?.foreground, ...campaign?.theme };
+  const automatic = campaign && previewPhoto && !savedColor
+    ? { src: previewPhoto.src, category: product.categorySlug, overrides } : undefined;
+  const palette = campaign
+    ? productPalette(product.categorySlug, savedColor ?? (automatic ? "#596a5f" : undefined), overrides)
+    : standardPalette;
   const formattedPrice = formatPrice(price, market);
   const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : t.product.order;
   const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
-  return <article className={`${styles.page} ${campaignClass}`} style={theme}
-    data-layout={campaign?.layout ?? "STANDARD"} data-campaign={campaign ? "" : undefined}
-    data-font={campaign?.font} data-motion={campaign?.motion ? "on" : undefined}>
+  return <ProductThemeFrame className={`${styles.page} ${campaignClass}`} palette={palette} automatic={automatic}
+    layout={campaign?.layout ?? "STANDARD"} font={campaign?.font} motion={campaign?.motion}>
     <StructuredData data={{
       "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description,
       url: new URL(path, siteOrigin).href, category: category.name,
@@ -116,5 +117,5 @@ export async function ProductPresentation({ listing, market, campaign, path, att
         </div>
       </div>
     </section>}
-  </article>;
+  </ProductThemeFrame>;
 }
