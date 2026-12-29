@@ -189,6 +189,9 @@ test("standard product pages share the landing layout on a white background acro
   await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.goto("/ci/landing/lampe-aura");
   await expect(page.locator(".campaign-editorial")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const campaignPhoto = page.getByRole("img", { name: "Lampe de table Aura", exact: true });
+  await expect(campaignPhoto.locator("..")).toHaveCSS("background-image", "none");
+  await expect(campaignPhoto).toHaveCSS("padding", "0px");
 });
 
 test("product color extraction excludes the backdrop and campaign text stays legible", () => {
