@@ -24,13 +24,31 @@ export const getMarketCategories = cache(async (code?: string) => {
 });
 
 export const getHomeListings = cache(async (code?: string) => {
-  if (usesD1()) return readHomeListings(code);
+  if (usesD1()) {
+    const { campaigns, ...home } = await readHomeListings(code);
+    const featured = new Map<string, {
+      listing: Listing; market: Market; campaignSlug: string; media: Listing["product"]["media"];
+    }>();
+    for (const { config, campaignSlug, listing, market } of campaigns) {
+      if (featured.has(listing.offer.id)) continue;
+      const campaign = parseCampaignConfig(config);
+      if (campaign.success) {
+        featured.set(listing.offer.id, { listing, market, campaignSlug, media: campaign.data.media ?? [] });
+      }
+    }
+    return { ...home, campaigns: [...featured.values()] };
+  }
   const listings = localListings(code ?? demoMarket.code).map((listing) => ({ listing, market: demoMarket }));
   return {
-    popular: listings.filter(({ listing }) => listing.popular).slice(0, 4),
     arrivals: listings.filter(({ listing }) => listing.isNew).slice(0, 4),
     selection: listings.sort((a, b) => Number(b.listing.popular) - Number(a.listing.popular)
       || Number(b.listing.isNew) - Number(a.listing.isNew)).slice(0, catalogPageSize),
+    campaigns: listings.flatMap(({ listing, market }) => {
+      const campaignSlug = listing.campaignSlug;
+      return campaignSlug && demoCampaigns[campaignSlug] ? [{
+        listing, market, campaignSlug, media: demoCampaigns[campaignSlug].media ?? [],
+      }] : [];
+    }),
   };
 });
 

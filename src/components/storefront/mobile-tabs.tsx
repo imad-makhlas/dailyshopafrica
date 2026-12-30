@@ -7,8 +7,8 @@ import type { StorefrontCopy } from "@/domain/storefront-copy";
 import { useFavorites } from "./mobile-favorites";
 import styles from "./mobile-store-home.module.css";
 
-export function MobileTabs({ copy, label, home, base }: {
-  copy: StorefrontCopy["mobileHome"]; label: string; home: string; base: string;
+export function StoreTabs({ copy, label, home, base, desktop = false }: {
+  copy: StorefrontCopy["mobileHome"]; label: string; home: string; base: string; desktop?: boolean;
 }) {
   const path = usePathname();
   const count = Object.keys(useFavorites()).length;
@@ -18,11 +18,11 @@ export function MobileTabs({ copy, label, home, base }: {
     { href: "/favorites", icon: Heart, text: copy.favorites, active: path === "/favorites" },
     { href: "/help", icon: Headphones, text: copy.help, active: path === "/help" || path.endsWith("/support") },
   ];
-  return <nav className={styles.bottomNav} aria-label={label}>
+  return <nav className={desktop ? "container-shell header-nav" : styles.bottomNav} aria-label={label}>
     {tabs.map(({ href, icon: Icon, text, active }) =>
       <Link key={href} href={href} aria-current={active ? "page" : undefined}>
-        <Icon size={22} strokeWidth={1.7} aria-hidden />{text}
-        {href === "/favorites" && count > 0 && <span className={styles.favoriteCount}>{count}</span>}
+        {!desktop && <Icon size={22} strokeWidth={1.7} aria-hidden />}{text}
+        {href === "/favorites" && count > 0 && <span className={desktop ? "header-favorite-count" : styles.favoriteCount}>{count}</span>}
       </Link>)}
   </nav>;
 }

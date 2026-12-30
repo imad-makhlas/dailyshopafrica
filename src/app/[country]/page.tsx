@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/[country]">): Pro
 export default async function Home({ params }: PageProps<"/[country]">) {
   const { country } = await params;
   if (marketHomePath(country) === "/") notFound();
-  const [market, categories, { popular, arrivals, selection }] = await Promise.all([
+  const [market, categories, { arrivals, selection, campaigns }] = await Promise.all([
     requireMarket(country), getMarketCategories(country), getHomeListings(country),
   ]);
-  return <StoreHome market={market} categories={categories} popular={popular} arrivals={arrivals} selection={selection} />;
+  return <StoreHome market={market} categories={categories} arrivals={arrivals} selection={selection} campaigns={campaigns} />;
 }

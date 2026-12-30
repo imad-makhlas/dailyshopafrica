@@ -64,18 +64,27 @@ export async function readCategories(code?: string) {
 
 export async function readHomeListings(code?: string) {
   const db = getD1();
-  const query = (flag?: "popular" | "isNew") => db.prepare(`
+  const query = (newOnly = false) => db.prepare(`
     SELECT ${listingFields}, ${marketFields} ${availableOffers}
-    WHERE o.active = 1 ${flag ? `AND o.${flag} = 1` : ""} ${code ? "AND o.marketCode = ?" : ""}
-    ORDER BY ${flag ? "" : "o.popular DESC, o.isNew DESC,"} ${position}, o.marketCode LIMIT ?
-  `).bind(...(code ? [code] : []), flag ? 4 : catalogPageSize);
-  const [popular, arrivals, selection] = await db.batch<InternationalRow>([
-    query("popular"), query("isNew"), query(),
+    WHERE o.active = 1 ${newOnly ? "AND o.isNew = 1" : ""} ${code ? "AND o.marketCode = ?" : ""}
+    ORDER BY ${newOnly ? "" : "o.popular DESC, o.isNew DESC,"} ${position}, o.marketCode LIMIT ?
+  `).bind(...(code ? [code] : []), newOnly ? 4 : catalogPageSize);
+  const campaigns = db.prepare(`
+    SELECT ${listingFields}, ${marketFields}, l.slug AS campaignSlug, l.config
+    ${availableOffers}
+    JOIN campaigns l ON l.offerId = o.id AND l.marketCode = o.marketCode AND l.published = 1
+    WHERE o.active = 1 ${code ? "AND o.marketCode = ?" : ""}
+    ORDER BY ${position}, o.marketCode, (l.slug = p.slug) DESC, l.slug
+  `).bind(...(code ? [code] : []));
+  const [arrivals, selection, featured] = await db.batch<InternationalRow & { campaignSlug: string; config: string }>([
+    query(true), query(), campaigns,
   ]);
   return {
-    popular: popular.results.map(toMarketListing),
     arrivals: arrivals.results.map(toMarketListing),
     selection: selection.results.map(toMarketListing),
+    campaigns: featured.results.map(({ campaignSlug, config, ...row }) => ({
+      ...toMarketListing(row), campaignSlug, config,
+    })),
   };
 }
 

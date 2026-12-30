@@ -1,53 +1,54 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { getStorefrontCopy } from "@/data/storefront-language";
-import type { Category, Listing } from "@/domain/catalog";
+import type { Category, Listing, Media } from "@/domain/catalog";
 import { formatPrice, type Market } from "@/domain/markets";
-import { CategoryCard, ProductCard } from "./cards";
+import { ProductCard } from "./cards";
 import { StoreHero } from "./store-hero";
+import { CampaignSpotlight } from "./campaign-spotlight";
+import { CategoryStrip } from "./category-strip";
+import { FavoriteButton } from "./mobile-favorites";
 
 type MarketListing = { listing: Listing; market: Market };
 
-export async function StoreHome({ market, supportMarket, categories, popular, arrivals, selection }: {
+export async function StoreHome({ market, supportMarket, categories, arrivals, selection, campaigns }: {
   market?: Market;
   supportMarket?: Market;
   categories: Category[];
-  popular: MarketListing[];
   arrivals: MarketListing[];
   selection: MarketListing[];
+  campaigns: (MarketListing & { campaignSlug: string; media: Media[] })[];
 }) {
   const t = await getStorefrontCopy();
   const sections = t.homeSections;
   const products = market ? `/${market.code}/products` : "/products";
   const supportCode = (market ?? supportMarket)?.code;
   const support = supportCode ? `/${supportCode}/support` : "#service-client";
-  const featuredOffer = selection.find(({ listing }) => listing.product.media.some(({ kind }) => kind === "IMAGE"));
-  const featuredImage = featuredOffer?.listing.product.media.find(({ kind }) => kind === "IMAGE");
-  const featured = featuredOffer && featuredImage ? {
-    name: featuredOffer.listing.product.name,
-    category: featuredOffer.listing.category.name,
-    price: formatPrice(featuredOffer.listing.price, featuredOffer.market),
-    image: featuredImage.src,
-    href: `/${featuredOffer.market.code}/products/${featuredOffer.listing.product.slug}`,
-  } : undefined;
+  const featured = campaigns.map(({ listing, market, campaignSlug, media }) => ({
+    name: listing.product.name,
+    country: market.name,
+    price: formatPrice(listing.price, market),
+    image: media.find(({ kind }) => kind === "IMAGE")?.src
+      ?? listing.product.media.find(({ kind }) => kind === "IMAGE")?.src,
+    href: `/${market.code}/landing/${campaignSlug}`,
+  }));
   return <div className="container-shell home">
-    <StoreHero href={products} featured={featured} />
-
-    <section className="home-section" aria-labelledby="categories">
+    <div className="home-masthead" data-spotlight={featured.length > 0}>
+      <StoreHero href={products} />
+      {featured.length > 0 && <CampaignSpotlight products={featured} copy={t.spotlight} missingImage={t.catalog.imageComing} />}
+    </div>
+    <CategoryStrip categories={categories} label={sections.categories} product={t.catalog.product} base={products} desktop />
+    <section className="home-daily" aria-labelledby="daily-selection">
       <div className="section-heading">
-        <h2 id="categories">{sections.categories}</h2>
-        <Link className="text-link" href={products}>{sections.explore} <ArrowRight size={16} aria-hidden /></Link>
+        <h2 id="daily-selection">{t.mobileHome.selection} <em>{t.mobileHome.today}</em></h2>
+        <Link className="text-link" href={products}>{t.mobileHome.seeAll}</Link>
       </div>
-      {categories.length > 0 ? <div className="card-grid">
-        {categories.map((category) => <CategoryCard key={category.slug} category={category} market={market} />)}
-      </div> : <p className="muted">{sections.empty}</p>}
+      {selection.length ? <div className="card-grid">{selection.slice(0, 4).map(({ listing, market: entryMarket }) =>
+        <ProductCard key={listing.offer.id} listing={listing} market={entryMarket} showMarket={!market}
+          action={<FavoriteButton href={`/${entryMarket.code}/products/${listing.product.slug}`}
+            name={listing.product.name} copy={t.mobileHome} />} />)}</div>
+        : <p className="muted">{sections.empty}</p>}
     </section>
-    {popular.length > 0 && <section className="home-section" aria-labelledby="popular">
-      <div className="section-heading"><h2 id="popular">{sections.popular}</h2>
-        <Link className="text-link" href={products}>{sections.seeProducts} <ArrowRight size={16} aria-hidden /></Link></div>
-      <div className="card-grid">{popular.map(({ listing, market: entryMarket }) =>
-        <ProductCard key={listing.offer.id} listing={listing} market={entryMarket} showMarket={!market} />)}</div>
-    </section>}
     {arrivals.length > 0 && <section className="home-section" aria-labelledby="arrivals">
       <div className="section-heading"><h2 id="arrivals">{t.arrivals}</h2>
         <Link className="text-link" href={`${products}?sort=new`}>{t.seeArrivals} <ArrowRight size={16} aria-hidden /></Link></div>

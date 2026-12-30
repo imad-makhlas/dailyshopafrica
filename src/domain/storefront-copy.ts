@@ -16,10 +16,11 @@ const fr = {
     empty: "Touchez le cœur sur une photo pour garder cet article.", close: "Fermer", help: "Aide",
   },
   hero: {
-    title: "Les essentiels,", emphasis: "bien choisis.",
-    description: "Maison, tech, beauté et accessoires pour le quotidien.",
-    explore: "Explorer la boutique",
+    title: "Le quotidien,", emphasis: "autrement.",
+    description: "Découvrez les essentiels qui vous ressemblent.",
+    explore: "Explorer le catalogue",
   },
+  spotlight: { title: "À la une", discover: "Découvrir le produit", pause: "Mettre en pause", play: "Lancer le défilement" },
   homeSections: {
     categories: "Nos univers", explore: "Tout explorer", empty: "La sélection sera publiée ici.",
     popular: "Produits populaires", seeProducts: "Voir les produits", services: "Services de la boutique",
@@ -70,10 +71,11 @@ const en: typeof fr = {
   information: "Information", privacy: "Privacy", terms: "Terms and conditions", copyright: "All rights reserved.",
   brandDescription: "Well-chosen essentials for everyday life.", helpAndContact: "Help and contact",
   hero: {
-    title: "Everyday essentials,", emphasis: "well chosen.",
-    description: "Home, tech, beauty and accessories for every day.",
-    explore: "Explore the shop",
+    title: "Everyday life,", emphasis: "reimagined.",
+    description: "Discover essentials that feel like you.",
+    explore: "Explore the catalog",
   },
+  spotlight: { title: "In the spotlight", discover: "Discover the product", pause: "Pause slideshow", play: "Play slideshow" },
   homeSections: {
     categories: "Shop by category", explore: "Explore all", empty: "The selection will appear here.",
     popular: "Popular products", seeProducts: "View products", services: "Store services",

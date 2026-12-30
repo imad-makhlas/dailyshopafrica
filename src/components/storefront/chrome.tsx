@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ArrowDownRight, Headphones, MapPin, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { getMarketCategories, getMarkets } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
 import { MarketFlag } from "./market-flag";
 import { StorePreferences } from "./store-preferences";
-import { MobileTabs } from "./mobile-tabs";
+import { StoreTabs } from "./mobile-tabs";
 import { StoreSearch } from "./store-search";
 import { FooterGroup } from "./footer-group";
 
@@ -47,10 +47,6 @@ export async function StoreHeader({ market, categories = [], search }: {
   const catalog = `${base}/products`;
   return <header className="site-header">
     <a className="skip-link" href="#contenu">{t.skip}</a>
-    <div className="market-bar">
-      <MapPin size={13} strokeWidth={1.8} aria-hidden />
-      <span>{market?.name ?? t.allCountries}</span>
-    </div>
     <div className="container-shell header-main">
       <Wordmark home={t.home} />
       <StoreSearch categories={categories.map(({slug,name}) => ({slug,name}))} catalog={catalog} search={search}
@@ -63,15 +59,10 @@ export async function StoreHeader({ market, categories = [], search }: {
           language={language}
           copy={{ country: t.country, language: t.language, allCountries: t.allCountries }}
         />
-        <Link href={market ? base + "/support" : "#service-client"} className="header-help" aria-label={t.helpAndContact}><Headphones size={20} strokeWidth={1.5} aria-hidden /></Link>
       </div>
     </div>
     <div className="header-nav-wrap">
-      <nav className="container-shell header-nav" aria-label={t.navigation}>
-        <Link className="nav-main" href={catalog}>{t.allProducts}</Link>
-        {categories.map(({ slug, name }) => <Link key={slug} href={market ? `${base}/categories/${slug}` : `/products?category=${encodeURIComponent(slug)}`}>{name}</Link>)}
-        <Link className="nav-new" href={`${catalog}?sort=new`}>{t.arrivals} <ArrowDownRight size={14} aria-hidden /></Link>
-      </nav>
+      <StoreTabs copy={t.mobileHome} label={t.navigation} home={t.home} base={base} desktop />
     </div>
   </header>;
 }
@@ -81,7 +72,7 @@ export async function StoreFooter({ market, markets = [] }: { market?: Market; m
   const base = market ? `/${market.code}` : "";
   const footerMarkets = market ? [market] : markets;
   return <>
-    <MobileTabs copy={t.mobileHome} label={t.navigation} home={t.home} base={base} />
+    <StoreTabs copy={t.mobileHome} label={t.navigation} home={t.home} base={base} />
     <footer className="site-footer">
       <div className="container-shell">
         <div className="footer-grid">

@@ -4,19 +4,18 @@ import { extractProductColor, productPalette } from "../src/domain/product-theme
 test("homepage, market selector and accent-insensitive search", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".market-bar")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Les essentiels, bien choisis.");
-  await expect(page.getByRole("heading", { name: "Nos univers" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Produits populaires" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le quotidien, autrement.");
+  await expect(page.getByRole("navigation", { name: "Nos univers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "La sélection du jour" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nouveautés", exact: true })).toBeVisible();
   expect((await request.get("/ci")).status()).toBe(404);
-  const hero = page.getByRole("region", { name: "Les essentiels, bien choisis." });
-  const featuredProduct = hero.getByRole("link", { name: /FCFA/ });
-  await expect(featuredProduct).toHaveAttribute("href", /^\/ci\/products\//);
-  await expect.poll(() => featuredProduct.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-  await expect(hero.getByRole("link", { name: "Explorer la boutique" })).toHaveAttribute("href", "/products");
+  const hero = page.getByRole("region", { name: "Le quotidien, autrement." });
+  await expect.poll(() => hero.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(hero.getByRole("link", { name: "Explorer le catalogue" })).toHaveAttribute("href", "/products");
+  const spotlight = page.getByRole("complementary", { name: "À la une" });
+  await expect(spotlight.getByRole("link", { name: "Découvrir le produit" })).toHaveAttribute("href", /^\/ci\/landing\//);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https:\/\/dailyshopafrica\.store\/?$/);
-  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Tous les produits" }).click();
+  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Catalogue" }).click();
   await expect(page).toHaveURL(/\/products$/);
   await expect(page.locator(".product-card")).toHaveCount(8);
   const filters = page.getByRole("form", { name: "Filtres des produits" });

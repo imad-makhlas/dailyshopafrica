@@ -10,7 +10,7 @@ import { publicMetadata, siteOrigin } from "@/domain/seo";
 
 export async function generateMetadata() {
   const language = await getStorefrontLanguage();
-  const title = language === "en" ? "Everyday essentials, well chosen" : "Les essentiels, bien choisis";
+  const title = language === "en" ? "Everyday life, reimagined" : "Le quotidien, autrement";
   return publicMetadata({
     title,
     description: language === "en"
@@ -18,6 +18,7 @@ export async function generateMetadata() {
       : "Découvrez la sélection DailyShop Africa pour le quotidien, les nouveautés et les offres disponibles dans votre pays.",
     path: "/",
     locale: language,
+    images: [{ src: "/images/desktop-storefront.webp", alt: title, kind: "IMAGE" }],
   });
 }
 
@@ -30,7 +31,7 @@ export default async function Index({ searchParams }: PageProps<"/">) {
   }
   if (catalogQuery.size) redirect(`/products?${catalogQuery}`);
 
-  const [markets, categories, { popular, arrivals, selection }] = await Promise.all([
+  const [markets, categories, { arrivals, selection, campaigns }] = await Promise.all([
     getMarkets(), getMarketCategories(), getHomeListings(),
   ]);
   return <>
@@ -38,7 +39,8 @@ export default async function Index({ searchParams }: PageProps<"/">) {
     <StoreHeader categories={categories} />
     <main id="contenu">
       <div className={mobileStyles.desktopHome}>
-        <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories} popular={popular} arrivals={arrivals} selection={selection} />
+        <StoreHome supportMarket={markets.length === 1 ? markets[0] : undefined} categories={categories}
+          arrivals={arrivals} selection={selection} campaigns={campaigns} />
       </div>
       <MobileStoreHome categories={categories} selection={selection} />
     </main>
