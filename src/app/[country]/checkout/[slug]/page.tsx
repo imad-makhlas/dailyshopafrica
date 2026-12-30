@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { Breadcrumb } from "@/components/storefront/catalog-view";
@@ -17,11 +18,15 @@ export default async function Checkout({ params, searchParams }: PageProps<"/[co
   const { country, slug } = await params;
   const [market, listing, query, t] = await Promise.all([requireMarket(country), getListing(country, slug), searchParams, getStorefrontCopy()]);
   if (!listing) notFound();
+  const mode = checkoutMode(listing.offer);
   return <div className="container-shell content-page">
     <Breadcrumb links={[{ href: marketHomePath(country), label: t.home }, { href: `/${country}/products/${slug}`, label: listing.product.name }]} current={t.product.orderHeading} />
     <h1>{t.product.orderHeading}</h1>
     <p className="detail-price">{listing.product.name} · {formatPrice(listing.price, market)} {t.product.perUnit}</p>
-    <OrderForm market={market} unitPrice={listing.price} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])}
-      copy={t.order} mode={checkoutMode(listing.offer)} pagePath={`/${country}/checkout/${slug}`} />
+    {mode ? <OrderForm market={market} unitPrice={listing.price} slug={slug} reference={randomUUID()} attribution={readAttribution((key) => query[key])}
+      copy={t.order} mode={mode} pagePath={`/${country}/checkout/${slug}`} /> : <>
+      <p className="muted">{t.order.notOrderable}</p>
+      <Link className="text-link" href={`/${country}/products`}>{t.order.back}</Link>
+    </>}
   </div>;
 }

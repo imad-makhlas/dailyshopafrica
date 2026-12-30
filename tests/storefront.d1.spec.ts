@@ -11,6 +11,69 @@ function executeLocalD1(statement: string) {
   ], { encoding: "utf8", timeout: 20000 }));
 }
 
+test("Spanish preference translates the storefront, checkout and confirmation", async ({ page }) => {
+  const spanishHome = await page.request.get("/", { headers: { "Accept-Language": "fr;q=0.5, es-CO;q=0.9" } });
+  expect(await spanishHome.text()).toContain('<html lang="es"');
+
+  await page.goto("/");
+  await page.locator(".store-preference-language summary").click();
+  await page.getByRole("button", { name: "Español", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await page.goto("/products");
+  await expect(page.getByRole("heading", { name: "Todos los productos", exact: true })).toBeVisible();
+
+  const offer = "marketCode = 'ci' AND productSlug = 'cabas-en-toile'";
+  executeLocalD1(`UPDATE offers SET manualFulfillment = 1 WHERE ${offer}`);
+  let reference: string | undefined;
+  try {
+    await page.goto("/ci/checkout/cabas-en-toile");
+    await expect(page.getByRole("heading", { name: "Tu pedido", exact: true })).toBeVisible();
+    const formReference = await page.locator('input[name="reference"]').inputValue();
+    if (!/^[a-f0-9-]{36}$/i.test(formReference)) throw new Error("Missing checkout reference.");
+    reference = formReference;
+    await page.getByLabel("Nombre completo", { exact: true }).fill("Cliente de Prueba");
+    await page.getByLabel("Teléfono", { exact: true }).fill("0100000000");
+    await page.getByLabel("Ciudad", { exact: true }).fill("Abidjan");
+    await page.getByLabel("Dirección de entrega", { exact: true }).fill("Dirección de prueba");
+    await page.getByRole("button", { name: "Enviar pedido", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Solicitud recibida" })).toBeVisible();
+  } finally {
+    if (reference) executeLocalD1(`DELETE FROM orders WHERE reference = '${reference}'`);
+    executeLocalD1(`UPDATE offers SET manualFulfillment = 0 WHERE ${offer}`);
+  }
+
+  await page.goto("/ci/privacy");
+  await expect(page.getByRole("heading", { name: "Privacidad", level: 1 })).toBeVisible();
+});
+
+test("Colombia defaults to Spanish and respects an explicit language choice", async ({ page }) => {
+  const [existing] = executeLocalD1("SELECT code FROM markets WHERE code = 'co'");
+  expect(existing.results).toEqual([]);
+  executeLocalD1(`
+    INSERT INTO markets (code, name, locale, currency, delivery, active)
+    VALUES ('co', 'Colombie', 'es-CO', 'COP', 'Envío de prueba', 1)
+  `);
+  try {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await page.locator(".store-preference:not(.store-preference-language) summary").click();
+    await page.getByRole("link", { name: "Colombie", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await expect(page.getByRole("heading", { name: "Todos los productos", exact: true })).toBeVisible();
+    await expect(page.locator(".store-preference:not(.store-preference-language) summary")).toContainText("Colombia");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+
+    await page.locator(".store-preference-language summary").click();
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
+  } finally {
+    executeLocalD1("DELETE FROM markets WHERE code = 'co'");
+  }
+});
+
 test("the country selector prefills Colombia and saves it as an inactive market", async ({ page }) => {
   const markets = "/admin?section=markets";
   const [before] = executeLocalD1("SELECT code FROM markets WHERE code = 'co'");
@@ -24,9 +87,20 @@ test("the country selector prefills Colombia and saves it as an inactive market"
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
     await page.goto(markets);
 
+    const configured = page.getByRole("searchbox", { name: "Rechercher un pays configuré" });
+    const marketList = page.getByRole("navigation", { name: "Liste des éléments, Pays" });
+    await configured.fill("cote d'ivoire");
+    await expect(marketList.getByRole("link")).toHaveCount(1);
+    await expect(marketList.getByRole("link")).toContainText("Côte d’Ivoire");
+
+    const search = page.getByRole("searchbox", { name: "Rechercher un pays", exact: true });
+    await search.fill("CO");
+    await expect(page.locator("select[name='code'] option[value='co']")).toHaveText("Colombie (CO)");
+    await expect(page.locator("select[name='code'] option[value='ca']")).toHaveCount(0);
+    await search.press("Enter");
     const country = page.getByLabel("Pays ou territoire");
     await expect(country.locator("option[value='ci']")).toHaveCount(0);
-    await country.selectOption("co");
+    await expect(country).toHaveValue("co");
     await expect(page.getByLabel("Nom", { exact: true })).toHaveValue("Colombie");
     await expect(page.getByLabel("Paramètre régional")).toHaveValue("es-CO");
     await expect(page.getByLabel("Devise ISO")).toHaveValue("COP");
@@ -58,7 +132,10 @@ test("a first offer can create its country directly from the offer editor", asyn
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
     await page.goto("/admin?section=offers");
 
-    await page.getByRole("combobox", { name: "Pays", exact: true }).selectOption({ label: "Colombie (CO)" });
+    await page.getByRole("searchbox", { name: "Rechercher un pays", exact: true }).fill("colombie");
+    const offerCountry = page.locator("select[name='marketCode']");
+    await expect(offerCountry.locator("option[value='bf']")).toHaveCount(0);
+    await offerCountry.selectOption({ label: "Colombie (CO)" });
     await page.getByRole("combobox", { name: "Produit", exact: true }).selectOption("gourde-isotherme");
     await page.getByRole("combobox", { name: "Partenaire", exact: true }).selectOption("ADCOMBO");
     await page.getByLabel("Identifiant externe", { exact: true }).fill("12345");
@@ -90,7 +167,7 @@ test("manual CODinAfrica orders remain private, exportable and removable from th
     "UPDATE offers SET manualFulfillment = 1 WHERE marketCode = 'ci' AND productSlug = 'casque-studio' RETURNING price",
   );
   try {
-    await page.goto("/ci/landing/casque-studio");
+    await page.goto("/ci/landing/casque-studio?utm_source=integration");
     const jsonLd = page.locator('script[type="application/ld+json"]');
     await expect(jsonLd).toHaveCount(1);
     expect(JSON.parse((await jsonLd.textContent()) ?? "")).toMatchObject({
@@ -105,11 +182,14 @@ test("manual CODinAfrica orders remain private, exportable and removable from th
     await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
     await page.getByLabel("Ville").fill("Abidjan");
     await page.getByLabel("Adresse de livraison").fill("Adresse fictive à Abidjan");
+    await page.getByLabel(/Autoriser l’utilisation des paramètres de campagne/).check();
     await page.getByRole("button", { name: "Envoyer la commande" }).click();
     await expect(page.getByRole("heading", { name: "Demande reçue" })).toBeVisible();
     await expect(page.getByText("Client Test Manuel")).toHaveCount(0);
     const reference = new URL(page.url()).searchParams.get("ref");
     if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
+    const [submission] = executeLocalD1(`SELECT attribution FROM orders WHERE reference = '${reference}'`);
+    expect(submission.results).toEqual([{ attribution: '{"utm_source":"integration"}' }]);
 
     await page.goto("/admin");
     await page.getByLabel("Identifiant").fill(testAdmin.username);
@@ -140,63 +220,72 @@ test("manual CODinAfrica orders remain private, exportable and removable from th
   }
 });
 
-test("an administrator deletes a simulated order after confirmation", async ({ page }) => {
-  await page.goto("/ci/products/cabas-en-toile");
-  await page.getByLabel("Nom complet").fill("Client Test Simulation");
-  await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
-  await page.getByLabel("Ville").fill("Abidjan");
-  await page.getByRole("button", { name: "Continuer", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Aperçu terminé." })).toBeVisible();
-  const reference = new URL(page.url()).searchParams.get("ref");
-  if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
-
-  await page.goto("/admin?section=orders");
-  await page.getByLabel("Identifiant").fill(testAdmin.username);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
-  await page.goto("/admin?section=orders");
-
-  const row = page.getByRole("row", { name: new RegExp(reference) });
-  await expect(row).toContainText("Simulation acceptée");
-  await row.getByRole("link", { name: "Supprimer", exact: true }).click();
-  const confirmation = page.getByRole("region", { name: "Supprimer cette simulation ?" });
-  await expect(confirmation).toContainText(reference);
-  await confirmation.getByRole("link", { name: "Retour à la liste" }).click();
-  await expect(row).toBeVisible();
-  await row.getByRole("link", { name: "Supprimer", exact: true }).click();
-  await confirmation.getByRole("button", { name: "Supprimer la simulation" }).click();
-  await expect(row).toHaveCount(0);
-  const [result] = executeLocalD1(`SELECT reference FROM orders WHERE reference = '${reference}'`);
-  expect(result.results).toEqual([]);
+test("legacy demonstration orders stay out of the live order history and confirmation", async ({ page }) => {
+  const reference = randomUUID();
+  executeLocalD1(`
+    INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, createdAt)
+    SELECT '${reference}', id, 'MOCK_ACCEPTED', price, 'XOF', 1, datetime('now') FROM offers
+    WHERE marketCode = 'ci' AND productSlug = 'cabas-en-toile'
+  `);
+  try {
+    await page.goto(`/ci/confirmation?ref=${reference}`);
+    await expect(page.getByText("Page introuvable", { exact: true })).toBeVisible();
+    await page.goto("/admin?section=orders");
+    await page.getByLabel("Identifiant").fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto("/admin?section=orders");
+    await expect(page.getByRole("heading", { name: "Dernières commandes" })).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(reference) })).toHaveCount(0);
+    const [result] = executeLocalD1(`SELECT reference FROM orders WHERE reference = '${reference}'`);
+    expect(result.results).toEqual([{ reference }]);
+  } finally {
+    executeLocalD1(`DELETE FROM orders WHERE reference = '${reference}'`);
+  }
 });
 
-test("an AdCombo offer remains simulated when the Worker live flag is off", async ({ page }) => {
+test("an AdCombo offer cannot accept orders when the Worker live flag is off", async ({ page }) => {
   const offer = "marketCode = 'ci' AND productSlug = 'gourde-isotherme' AND providerKey = 'ADCOMBO'";
   const [{ results: [original] }] = executeLocalD1(`SELECT externalId, adcomboApi FROM offers WHERE ${offer}`);
   if (!original) throw new Error("Missing AdCombo offer.");
   executeLocalD1(`UPDATE offers SET externalId = '12345', adcomboApi = 1 WHERE ${offer}`);
   try {
+    await page.goto("/ci/products/gourde-isotherme");
+    await expect(page.getByText("Ce produit ne peut pas être commandé en ligne pour le moment.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Commander", exact: true })).toHaveCount(0);
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
     await page.goto("/ci/checkout/gourde-isotherme?click_id=test-click");
-    await expect(page.getByText("Formulaire en aperçu.", { exact: false })).toBeVisible();
-    await page.getByLabel("Nom complet").fill("Fiction Client");
-    await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
-    await page.getByLabel("Ville").fill("Abidjan");
-    await page.getByRole("button", { name: "Continuer", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Aperçu terminé." })).toBeVisible();
-    const reference = new URL(page.url()).searchParams.get("ref");
-    if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
-    const [result] = executeLocalD1(`SELECT * FROM orders WHERE reference = '${reference}'`);
-    expect(result.results[0]).toMatchObject({
-      status: "MOCK_ACCEPTED", externalOrderId: null, affiliateDetails: null, attribution: null,
-    });
+    await expect(page.getByText("Ce produit ne peut pas être commandé en ligne pour le moment.")).toBeVisible();
+    await expect(page.locator(".order-form")).toHaveCount(0);
   } finally {
     const escapedId = String(original.externalId).replaceAll("'", "''");
     executeLocalD1(`UPDATE offers SET externalId = '${escapedId}', adcomboApi = ${Number(original.adcomboApi)} WHERE ${offer}`);
   }
 });
 
-test("D1 powers catalog search, authorized edits and simulated checkout", async ({ page, baseURL }) => {
+test("an open checkout cannot place an order after its integration is disabled", async ({ page }) => {
+  const offer = "marketCode = 'ci' AND productSlug = 'cabas-en-toile'";
+  executeLocalD1(`UPDATE offers SET manualFulfillment = 1 WHERE ${offer}`);
+  try {
+    await page.goto("/ci/checkout/cabas-en-toile");
+    const reference = await page.locator('input[name="reference"]').inputValue();
+    if (!/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
+    await page.getByLabel("Nom complet").fill("Client de test");
+    await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
+    await page.getByLabel("Ville").fill("Abidjan");
+    await page.getByLabel("Adresse de livraison").fill("Adresse de test");
+    executeLocalD1(`UPDATE offers SET manualFulfillment = 0 WHERE ${offer}`);
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await expect(page.locator(".order-form").getByRole("alert")).toHaveText("Ce produit ne peut pas être commandé en ligne pour le moment.");
+    const [result] = executeLocalD1(`SELECT reference FROM orders WHERE reference = '${reference}'`);
+    expect(result.results).toEqual([]);
+  } finally {
+    executeLocalD1(`UPDATE offers SET manualFulfillment = 0 WHERE ${offer}`);
+  }
+});
+
+test("D1 powers catalog search, authorized edits and campaign publishing", async ({ page, baseURL }) => {
   const anonymousAdmin = await fetch(new URL("/admin", baseURL));
   expect(anonymousAdmin.status).toBe(200);
   expect(anonymousAdmin.headers.get("www-authenticate")).toBeNull();
@@ -215,7 +304,6 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await page.goto("/admin?section=offers");
   const offerHref = await page.getByRole("link", { name: "Casque sans fil Studio · CI" }).getAttribute("href");
   if (!offerHref) throw new Error("Missing demo offer.");
-  const offerId = new URL(offerHref, baseURL).searchParams.get("id");
   await page.goto(offerHref);
   const price = page.getByLabel("Prix en unité minimale");
   const original = await price.inputValue();
@@ -229,22 +317,6 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await price.fill(original);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
-
-  await page.goto("/ci/landing/casque-studio?utm_source=integration");
-  await page.getByLabel("Nom complet").fill("Client Démo");
-  await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
-  await page.getByLabel("Ville").fill("Abidjan");
-  await page.getByLabel(/Autoriser l’enregistrement/).check();
-  await page.getByRole("button", { name: "Continuer", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aperçu terminé.");
-  const reference = new URL(page.url()).searchParams.get("ref");
-  if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
-  const [result] = executeLocalD1(`SELECT * FROM orders WHERE reference = '${reference}'`);
-  const [order] = result.results;
-  expect(order).toMatchObject({ status: "MOCK_ACCEPTED", offerId, attribution: '{"utm_source":"integration"}' });
-  expect(order).not.toHaveProperty("phone");
-  await page.goto("/admin?section=orders");
-  await expect(page.getByRole("cell", { name: reference })).toBeVisible();
 
   const slug = `photo-test-${randomUUID().slice(0, 8)}`;
   const name = `Produit ${slug}`;
@@ -295,7 +367,8 @@ test("D1 powers catalog search, authorized edits and simulated checkout", async 
   await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
   await page.goto(`/ci/landing/${campaignSlug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Un angle de campagne inédit");
-  await expect(page.getByRole("link", { name: "Découvrir l’offre Studio" })).toHaveAttribute("href", "#commande");
+  await expect(page.getByText("Ce produit ne peut pas être commandé en ligne pour le moment.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Découvrir l’offre Studio" })).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
   await expect(page.getByText("Présentation spécifique")).toBeVisible();
   const campaignArticle = page.locator("article[data-layout]");

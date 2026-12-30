@@ -98,7 +98,7 @@
   color: #151b18;
   background: white;
 }
-.filterSheet::backdrop { background: rgb(16 31 24 / 38%); backdrop-filter: blur(4px); }
+.filterSheet::backdrop { background: rgb(17 17 17 / 38%); backdrop-filter: blur(4px); }
 .filterSheet form { padding: 19px clamp(19px, 4.4vw, 28px) max(14px, env(safe-area-inset-bottom)); }
 .sheetHeading button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; }
 .filterSheet fieldset, .filterSheet p { margin-top: 18px; min-width: 0; }
@@ -108,15 +108,16 @@
   display: inline-flex;
   align-items: center;
   padding: 8px clamp(12px, 2.5vw, 16px);
-  min-height: 42px;
+  min-height: 44px;
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: .87rem;
-  color: #202621;
-  background: #f2f4f3;
+  color: var(--ink);
+  background: var(--dropdown-hover);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.chips label:has(:checked) { color: white; background: var(--green); }
+.chips label:has(:checked) { border-color: var(--dropdown-line); background: var(--dropdown-selected); font-weight: 600; }
 .chips label:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 @media (max-width: 440px) {
   .chips:has(input[name="maxPrice"]) {
@@ -125,7 +126,7 @@
   }
   .chips:has(input[name="maxPrice"]) label { justify-content: center; }
 }
-.filterSheet .primary { margin-top: 20px; }
+.filterSheet .primary { margin-top: 20px; background: var(--ink); }
 .reset { display: block; margin: 3px auto 0; min-height: 44px; color: var(--green); text-decoration: underline; text-underline-offset: 4px; font-weight: 600; font-size: .85rem; }
 
 @media (max-width: 720px) {

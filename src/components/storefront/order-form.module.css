@@ -1,5 +1,5 @@
 .form { width: 100%; max-width: 500px; gap: 13px; }
-.previewNote { font-size: .875rem; opacity: .82; }
+.deliveryNote { font-size: .875rem; opacity: .82; }
 .fields { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; }
 .fields :global(.field) { color: inherit; }
 .fields :global(.field) input:not([type="checkbox"], [type="radio"]) {
@@ -37,7 +37,7 @@
 
 @media (max-width: 740px) {
   .form[data-embedded] { margin-top: 14px; gap: 16px; }
-  .form[data-embedded] .previewNote { font-size: .84rem; color: #50655e; opacity: 1; }
+  .form[data-embedded] .deliveryNote { font-size: .84rem; color: #50655e; opacity: 1; }
   .form[data-embedded] .fields :global(.field) { font-size: .9rem; gap: 6px; }
   .form[data-embedded] .fields input { border-radius: 10px; }
   .form[data-embedded] .quantity { grid-template-columns: 1fr auto; align-items: center; }

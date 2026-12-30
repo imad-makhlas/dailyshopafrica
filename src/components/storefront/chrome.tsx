@@ -3,9 +3,9 @@ import { ShoppingBag } from "lucide-react";
 import { getMarketCategories, getMarkets } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category } from "@/domain/catalog";
-import type { Market } from "@/domain/markets";
+import { marketNameInLanguage, type Market } from "@/domain/markets";
 import { MarketFlag } from "./market-flag";
-import { StorePreferences } from "./store-preferences";
+import { StorefrontDocumentLanguage, StorePreferences } from "./store-preferences";
 import { StoreTabs } from "./mobile-tabs";
 import { StoreSearch } from "./store-search";
 import { FooterGroup } from "./footer-group";
@@ -18,12 +18,13 @@ function Wordmark({ home, showIcon = true }: { home: string; showIcon?: boolean 
 }
 
 export async function ProductPageHeader({ market }: { market: Market }) {
-  const t = await getStorefrontCopy();
+  const [t, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
   return <header className="product-page-header">
+    <StorefrontDocumentLanguage language={language} />
     <a className="skip-link" href="#contenu">{t.skip}</a>
     <div className="product-page-shell product-page-header-inner">
       <Wordmark home={t.home} showIcon={false} />
-      <span className="product-page-market"><MarketFlag code={market.code} /> {market.name}</span>
+      <span className="product-page-market"><MarketFlag code={market.code} /> {marketNameInLanguage(market, language)}</span>
     </div>
   </header>;
 }
@@ -46,6 +47,7 @@ export async function StoreHeader({ market, categories = [], search }: {
   const base = market ? `/${market.code}` : "";
   const catalog = `${base}/products`;
   return <header className="site-header">
+    <StorefrontDocumentLanguage language={language} />
     <a className="skip-link" href="#contenu">{t.skip}</a>
     <div className="container-shell header-main">
       <Wordmark home={t.home} />
@@ -54,8 +56,8 @@ export async function StoreHeader({ market, categories = [], search }: {
         language={language} />
       <div className="header-actions">
         <StorePreferences
-          market={market && { code: market.code, name: market.name }}
-          markets={markets.map(({ code, name }) => ({ code, name }))}
+          market={market && { code: market.code, name: marketNameInLanguage(market, language) }}
+          markets={markets.map((entry) => ({ code: entry.code, name: marketNameInLanguage(entry, language) }))}
           language={language}
           copy={{ country: t.country, language: t.language, allCountries: t.allCountries }}
         />
@@ -68,7 +70,7 @@ export async function StoreHeader({ market, categories = [], search }: {
 }
 
 export async function StoreFooter({ market, markets = [] }: { market?: Market; markets?: Market[] }) {
-  const [t, categories] = await Promise.all([getStorefrontCopy(), getMarketCategories(market?.code)]);
+  const [t, language, categories] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage(), getMarketCategories(market?.code)]);
   const base = market ? `/${market.code}` : "";
   const footerMarkets = market ? [market] : markets;
   return <>
@@ -83,17 +85,17 @@ export async function StoreFooter({ market, markets = [] }: { market?: Market; m
             {categories.slice(0, 3).map(({ slug, name }) => <Link key={slug} href={market ? `${base}/categories/${slug}` : `/products?category=${encodeURIComponent(slug)}`}>{name}</Link>)}
           </FooterGroup>
           <FooterGroup id="service-client" title={t.customerService}>
-            {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
-              {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
-              <Link href={`/${code}/support`}>{t.help}</Link>
-              <Link href={`/${code}/contact`}>{t.contact}</Link>
+            {footerMarkets.map((entry) => <div className="footer-market-links" key={entry.code}>
+              {footerMarkets.length > 1 && <p><MarketFlag code={entry.code} />{marketNameInLanguage(entry, language)}</p>}
+              <Link href={`/${entry.code}/support`}>{t.help}</Link>
+              <Link href={`/${entry.code}/contact`}>{t.contact}</Link>
             </div>)}
           </FooterGroup>
           {footerMarkets.length > 0 && <FooterGroup title={t.information}>
-            {footerMarkets.map(({ code, name }) => <div className="footer-market-links" key={code}>
-              {footerMarkets.length > 1 && <p><MarketFlag code={code} />{name}</p>}
-              <Link href={`/${code}/privacy`}>{t.privacy}</Link>
-              <Link href={`/${code}/terms`}>{t.terms}</Link>
+            {footerMarkets.map((entry) => <div className="footer-market-links" key={entry.code}>
+              {footerMarkets.length > 1 && <p><MarketFlag code={entry.code} />{marketNameInLanguage(entry, language)}</p>}
+              <Link href={`/${entry.code}/privacy`}>{t.privacy}</Link>
+              <Link href={`/${entry.code}/terms`}>{t.terms}</Link>
             </div>)}
           </FooterGroup>}
         </div>

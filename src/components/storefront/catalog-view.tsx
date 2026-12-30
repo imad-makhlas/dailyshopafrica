@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { getCatalogCards } from "@/data/storefront";
-import { getStorefrontCopy } from "@/data/storefront-language";
+import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import { catalogPageSize, filtersSchema, type Category } from "@/domain/catalog";
-import { formatPrice, marketHomePath, upcomingMarkets, type Market } from "@/domain/markets";
+import { formatPrice, marketHomePath, marketNameInLanguage, upcomingMarkets, type Market } from "@/domain/markets";
 import { Button } from "@/components/ui/button";
 import { CategoryStrip } from "./category-strip";
 import { CatalogResults } from "./catalog-results";
@@ -29,7 +29,7 @@ export async function CatalogView({ market, markets, categories, search, categor
   category?: string;
   savedOnly?: boolean;
 }) {
-  const t = await getStorefrontCopy();
+  const [t, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
   const labels = t.catalog;
   const base = market ? `/${market.code}` : "";
   const current = categories.find(({ slug }) => slug === category);
@@ -87,9 +87,9 @@ export async function CatalogView({ market, markets, categories, search, categor
           defaultValue={market?.code ?? ""}
           choices={[
             { value: "", label: t.allCountries },
-            ...markets.map(({ code, name }) => ({ value: code, label: name })),
+            ...markets.map((entry) => ({ value: entry.code, label: marketNameInLanguage(entry, language) })),
             ...upcomingMarkets.filter(({ code }) => !markets.some((entry) => entry.code === code))
-              .map(({ code, name }) => ({ value: code, label: name, disabledLabel: t.soon })),
+              .map((entry) => ({ value: entry.code, label: marketNameInLanguage(entry, language), disabledLabel: t.soon })),
           ]}
         />}
         <CatalogChoice key={`sort:${filters.sort}`} name="sort" label={labels.sort} defaultValue={filters.sort} choices={sorts} />
@@ -107,12 +107,12 @@ export async function CatalogView({ market, markets, categories, search, categor
       items={entries.map(entry => ({
         href: `/${entry.code}/products/${entry.slug}`, image: entry.image, name: entry.name,
         price: formatPrice(entry.price, entry), missing: labels.imageComing, category: entry.categoryName,
-        country: market ? undefined : { code: entry.code, name: entry.marketName },
+        country: market ? undefined : { code: entry.code, name: marketNameInLanguage({ code: entry.code, name: entry.marketName }, language) },
         badge: entry.isNew ? labels.new : undefined,
       }))} />
     {!savedOnly && pageCount > 1 && <nav className={`mt-7 flex flex-wrap items-center justify-center gap-4 ${styles.desktopControls}`} aria-label={labels.pagination}>
       {filters.page > 1 && <Link className="text-link" href={pageUrl(filters.page - 1)}><ChevronLeft size={16} aria-hidden /> {labels.previous}</Link>}
-      <span className="muted text-sm">Page {filters.page} {labels.of} {pageCount}</span>
+      <span className="muted text-sm">{labels.page} {filters.page} {labels.of} {pageCount}</span>
       {filters.page < pageCount && <Link className="text-link" href={pageUrl(filters.page + 1)}>{labels.next} <ChevronRight size={16} aria-hidden /></Link>}
     </nav>}
   </div>;

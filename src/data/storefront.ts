@@ -3,15 +3,18 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { campaignSchema, catalogPageSize, filterListings, listCategories, type CatalogFilters, type Listing } from "@/domain/catalog";
 import { demoMarket, marketHomePath, type Market } from "@/domain/markets";
-import { usesD1 } from "./d1";
+import { localDemoEnabled, usesD1 } from "./d1";
 import { readCampaign, readCatalogCards, readCategories, readHomeListings, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
 
 function localListings(code: string) {
-  return code === demoMarket.code ? demoListings : [];
+  return localDemoEnabled() && code === demoMarket.code ? demoListings : [];
 }
 
-export const getMarkets = cache(async (): Promise<Market[]> => usesD1() ? readMarkets() : [demoMarket]);
+export const getMarkets = cache(async (): Promise<Market[]> => {
+  if (usesD1()) return readMarkets();
+  return localDemoEnabled() ? [demoMarket] : [];
+});
 
 export const requireMarket = cache(async (code: string) => {
   const market = (await getMarkets()).find((entry) => entry.code === code);
@@ -72,7 +75,7 @@ function parseCampaignConfig(config: string) {
 export const getPublishedCampaignSlug = cache(async (code: string, listing: Listing) => {
   if (!usesD1()) {
     const slug = listing.campaignSlug;
-    return slug && demoCampaigns[slug] ? slug : undefined;
+    return localDemoEnabled() && slug && demoCampaigns[slug] ? slug : undefined;
   }
   const campaigns = await readPublishedCampaigns(code, listing.offer.id, listing.product.slug);
   return campaigns.find(({ config }) => parseCampaignConfig(config).success)?.slug;

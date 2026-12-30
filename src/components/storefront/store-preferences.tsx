@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Check, ChevronDown, Globe, Type } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Market } from "@/domain/markets";
-import type { StorefrontCopy, StorefrontLanguage } from "@/domain/storefront-copy";
+import { storefrontLanguages, type StorefrontCopy, type StorefrontLanguage } from "@/domain/storefront-copy";
 import { setStorefrontLanguage } from "./language-action";
 import { MarketFlag } from "./market-flag";
 
-const languages = { fr: "Français", en: "English" } as const;
 type MarketOption = Pick<Market, "code" | "name">;
+
+export function StorefrontDocumentLanguage({ language }: { language: StorefrontLanguage }) {
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
+  return null;
+}
 
 export function StorePreferences({ market, markets, language, copy }: {
   market?: MarketOption;
@@ -62,15 +66,15 @@ export function StorePreferences({ market, markets, language, copy }: {
       </div>
     </details>
     <details className="store-preference store-preference-language" name="store-preferences">
-      <summary aria-label={`${copy.language}, ${languages[language]}`}>
+      <summary aria-label={`${copy.language}, ${storefrontLanguages[language]}`}>
         <Type className="store-preference-icon" size={16} strokeWidth={1.5} aria-hidden />
-        <span className="store-preference-label">{languages[language]}</span>
+        <span className="store-preference-label">{storefrontLanguages[language]}</span>
         <span className="store-preference-short" aria-hidden>{language.toUpperCase()}</span>
         <ChevronDown className="store-preference-chevron" size={13} strokeWidth={1.6} aria-hidden />
       </summary>
       <form className="store-preference-options" action={setStorefrontLanguage} onSubmit={() => closeMenu(true)}>
-        {(["fr", "en"] as const).map((option) => <button key={option} type="submit" name="language" value={option} lang={option} aria-current={language === option ? "true" : undefined}>
-          {languages[option]}{language === option && <Check size={14} className="store-preference-check" aria-hidden />}
+        {Object.entries(storefrontLanguages).map(([option, label]) => <button key={option} type="submit" name="language" value={option} lang={option} aria-current={language === option ? "true" : undefined}>
+          {label}{language === option && <Check size={14} className="store-preference-check" aria-hidden />}
         </button>)}
       </form>
     </details>

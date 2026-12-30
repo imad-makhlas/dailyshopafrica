@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Check, LoaderCircle, Save } from "lucide-react";
 import { saveAdminRecord, type AdminState } from "@/admin/actions";
 import { PhotoField, type AdminPhoto } from "@/admin/photo-field";
 import { readPhotoColor } from "@/admin/product-photo-color";
 import type { MarketPreset } from "@/admin/market-presets";
+import { AdminCountryPicker } from "@/admin/search-fields";
 import { Button } from "@/components/ui/button";
 import { isProductVideo } from "@/domain/product-photos";
 
@@ -23,11 +25,31 @@ export type AdminField = {
 };
 
 const initialState: AdminState = {};
+const formGroups: Record<string, { label: string; names: string[] }[]> = {
+  products: [
+    { label: "Fiche produit", names: ["slug", "name", "categorySlug", "description", "features"] },
+    { label: "Médias et publication", names: ["media", "themeColor", "published"] },
+  ],
+  markets: [
+    { label: "Marché et devise", names: ["code", "name", "locale", "currency"] },
+    { label: "Livraison et disponibilité", names: ["delivery", "active"] },
+  ],
+  offers: [
+    { label: "Produit et marché", names: ["marketCode", "productSlug", "price", "active"] },
+    { label: "Partenaire et transmission", names: ["providerKey", "externalId", "manualFulfillment", "adcomboApi", "adcomboVariantId"] },
+    { label: "Mise en avant", names: ["popular", "isNew"] },
+  ],
+  campaigns: [
+    { label: "Page et contenu", names: ["offerId", "slug", "title", "subtitle", "intro", "actionLabel", "details", "benefits"] },
+    { label: "Présentation", names: ["layout", "font", "campaignMedia", "video", "mobileOrder", "motion", "published"] },
+  ],
+};
 
 export function AdminForm({ section, fields, recordId, countryOptions }: {
   section: string; fields: AdminField[]; recordId?: string; countryOptions?: MarketPreset[];
 }) {
   const [countryCode, setCountryCode] = useState("");
+  const [offerCountry, setOfferCountry] = useState("");
   const country = countryOptions?.find(({ code }) => code === countryCode);
   const mediaField = fields.find(({ type }) => type === "media");
   const [photos, setPhotos] = useState<AdminPhoto[]>(() => {
@@ -61,38 +83,55 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
     return result;
   }, initialState);
   const renderField = ({ name, label, type, options, value, locked, optional, singlePhoto, placeholder }: AdminField) => {
-      if (countryOptions && name === "code") return <label className="field admin-field-wide" key={name}>
-        Pays ou territoire
-        <select name="code" required value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>
-          <option value="" disabled>{countryOptions.length ? "Choisir un pays" : "Tous les pays sont configurés"}</option>
-          {countryOptions.map(({ code, name }) => <option key={code} value={code}>{name} ({code.toUpperCase()})</option>)}
-        </select>
-      </label>;
-      if (type === "media") return <PhotoField key={name} label={label} photos={photos} onChange={setPhotos} pending={pending} single={singlePhoto} />;
-      if (type === "checkbox") return <label className="admin-checkbox" key={name}><input type="checkbox" name={name} defaultChecked={value === true} />{label}</label>;
-      const fromCountry = countryOptions && (name === "name" || name === "locale" || name === "currency") ? name : undefined;
-      const defaultValue = fromCountry ? country?.[fromCountry] : typeof value === "boolean" ? undefined : value;
-      return <label className={type === "textarea" ? "field admin-field-wide" : "field"} key={fromCountry ? name + "-" + countryCode : name}>{label}
-        {options ? <select name={name} required={!optional} defaultValue={defaultValue}>
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select> : type === "textarea"
-          ? <textarea name={name} defaultValue={defaultValue} required={!optional} placeholder={placeholder} />
-          : <input name={name} type={type ?? "text"} defaultValue={defaultValue} readOnly={locked} required={!optional} placeholder={placeholder} />}
-      </label>;
+    if (countryOptions && name === "code") return <AdminCountryPicker key={name} name={name} label="Pays ou territoire"
+      options={countryOptions.map(({ code, name }) => ({ value: code, label: `${name} (${code.toUpperCase()})` }))}
+      value={countryCode} onChange={setCountryCode} />;
+    if (!recordId && section === "offers" && name === "marketCode" && options) {
+      return <AdminCountryPicker key={name} name={name} label={label} options={options} value={offerCountry} onChange={setOfferCountry} />;
+    }
+    if (type === "media") return <PhotoField key={name} label={label} photos={photos} onChange={setPhotos} pending={pending} single={singlePhoto} />;
+    if (type === "checkbox") return <label className="admin-checkbox" key={name}>
+      <input type="checkbox" name={name} defaultChecked={value === true} /><span>{label}</span>
+    </label>;
+    const fromCountry = countryOptions && (name === "name" || name === "locale" || name === "currency") ? name : undefined;
+    const defaultValue = fromCountry ? country?.[fromCountry] : typeof value === "boolean" ? undefined : value;
+    const wide = type === "textarea" || name === "name" || name === "title";
+    return <label className={wide ? "field admin-field-wide" : "field"} key={fromCountry ? name + "-" + countryCode : name}>{label}
+      {options ? <select name={name} required={!optional} defaultValue={defaultValue}>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select> : type === "textarea"
+        ? <textarea name={name} defaultValue={defaultValue} required={!optional} placeholder={placeholder} />
+        : <input name={name} type={type ?? "text"} defaultValue={defaultValue} readOnly={locked} required={!optional} placeholder={placeholder} />}
+    </label>;
   };
   const themeOptions = fields.filter(({ themeOption }) => themeOption);
+  const mainFields = fields.filter(({ themeOption }) => !themeOption);
+  const groups = formGroups[section] ?? [];
+  const ungrouped = mainFields.filter(({ name }) => !groups.some((group) => group.names.includes(name)));
   return <form className="admin-form" action={action}>
     <input type="hidden" name="section" value={section} />
     {recordId && <input type="hidden" name="recordId" value={recordId} />}
-    {fields.filter(({ themeOption }) => !themeOption).map(renderField)}
-    {themeOptions.length > 0 && <details className="admin-field-wide">
+    {groups.map(({ label, names }) => <fieldset key={label} className="admin-form-group admin-field-wide">
+      <legend>{label}</legend>
+      <div className="admin-fields-grid">{names.map((name) => {
+        const field = mainFields.find((item) => item.name === name);
+        return field && renderField(field);
+      })}</div>
+    </fieldset>)}
+    {ungrouped.map(renderField)}
+    {themeOptions.length > 0 && <details className="admin-theme-settings admin-field-wide">
       <summary>Couleurs de la campagne</summary>
       <p className="muted mt-2 text-sm">Les champs vides s’adaptent automatiquement à la photo utilisée.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">{themeOptions.map(renderField)}</div>
     </details>}
     <div className="admin-form-footer">
-      <Button type="submit" disabled={pending || countryOptions?.length === 0}>{pending ? "Enregistrement…" : "Enregistrer"}</Button>
-      {state.message && <p className={state.success ? "text-brand" : "form-error"} role="status">{state.message}</p>}
+      {state.message && <p className={`admin-form-message ${state.success ? "text-brand" : "form-error"}`} role="status">
+        {state.success && <Check size={16} aria-hidden />}{state.message}
+      </p>}
+      <Button className="admin-save" type="submit" disabled={pending || countryOptions?.length === 0}>
+        {pending ? <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden /> : <Save size={17} aria-hidden />}
+        {pending ? "Enregistrement…" : "Enregistrer"}
+      </Button>
     </div>
   </form>;
 }

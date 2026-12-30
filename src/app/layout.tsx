@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { getStorefrontLanguage } from "@/data/storefront-language";
+import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import { siteOrigin } from "@/domain/seo";
 import "@fontsource-variable/inter";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteOrigin),
-  title: { default: "DailyShop Africa", template: "%s | DailyShop Africa" },
-  description: "Découvrez la sélection DailyShop Africa et choisissez le catalogue disponible dans votre pays.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await getStorefrontCopy();
+  return {
+    metadataBase: new URL(siteOrigin),
+    title: { default: "DailyShop Africa", template: "%s | DailyShop Africa" },
+    description: seo.site,
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const language = await getStorefrontLanguage();

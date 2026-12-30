@@ -2,21 +2,22 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StoreHome } from "@/components/storefront/store-home";
 import { getHomeListings, getMarketCategories, requireMarket } from "@/data/storefront";
+import { getStorefrontLanguage } from "@/data/storefront-language";
 import { marketHomePath } from "@/domain/markets";
-import { publicMetadata } from "@/domain/seo";
+import { marketMetadataCopy, publicMetadata } from "@/domain/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[country]">): Promise<Metadata> {
   const { country } = await params;
   const path = marketHomePath(country);
   if (path === "/") notFound();
-  const [market, categories] = await Promise.all([requireMarket(country), getMarketCategories(country)]);
+  const [market, categories, language] = await Promise.all([requireMarket(country), getMarketCategories(country), getStorefrontLanguage()]);
   const selection = categories.map(({ name }) => name).join(", ");
+  const copy = marketMetadataCopy(market, language);
   return publicMetadata({
-    title: `Sélection de produits – ${market.name}`,
-    description: selection ? `Découvrez la sélection DailyShop Africa pour ${market.name}. ${selection}. Consultez les nouveautés et les fiches produit.`
-      : `Découvrez les produits et nouveautés de DailyShop Africa pour ${market.name}.`,
+    title: copy.homeTitle,
+    description: copy.homeDescription(selection),
     path,
-    locale: market.locale,
+    locale: copy.locale,
   });
 }
 

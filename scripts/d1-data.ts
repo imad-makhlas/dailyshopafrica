@@ -46,7 +46,7 @@ function demoStatements() {
   return statements;
 }
 
-// Only catalogue fields and the existing simulation data are exported.
+// Export catalogue fields and real order records from the legacy database.
 async function atlasStatements() {
   const uri = process.env.ATLAS_MIGRATION_URL || process.env.DATABASE_URL;
   if (!uri || !new URL(uri).pathname.slice(1)) throw new Error("Renseignez ATLAS_MIGRATION_URL avec le nom de la base Atlas.");
@@ -83,7 +83,8 @@ async function atlasStatements() {
   try {
     const statements: string[] = [];
     for (const [collection, table, primaryKey, map] of mappings) {
-      for await (const doc of client.db().collection(collection).find().sort({ _id: 1 })) {
+      const filter = table === "orders" ? { status: { $ne: "MOCK_ACCEPTED" } } : {};
+      for await (const doc of client.db().collection(collection).find(filter).sort({ _id: 1 })) {
         statements.push(insert(table, primaryKey, map(doc)));
       }
     }

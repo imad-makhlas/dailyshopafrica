@@ -6,13 +6,16 @@ function catalogBinding() {
   try {
     return (getCloudflareContext().env as CloudflareEnv & { DB?: D1Database }).DB;
   } catch {
-    // Plain Next.js development uses the static demo catalogue.
     return undefined;
   }
 }
 
 export function usesD1() {
   return Boolean(catalogBinding());
+}
+
+export function localDemoEnabled() {
+  return process.env.NODE_ENV === "development" && !usesD1();
 }
 
 export function getD1() {

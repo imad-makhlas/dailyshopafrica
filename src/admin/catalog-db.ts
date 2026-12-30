@@ -1,7 +1,7 @@
 import "server-only";
 import type { MarketPreset } from "@/admin/market-presets";
 import { getD1 } from "@/data/d1";
-import { normalizeSearch, type Campaign, type Category, type Product, type ProviderKey } from "@/domain/catalog";
+import { normalizeSearch, providerDisplayName, type Campaign, type Category, type Product, type ProviderKey } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
 
 type AdminProduct = Product & { published: boolean };
@@ -29,7 +29,7 @@ export function adminCatalog() {
     async listProviders() {
       const { results } = await db.prepare("SELECT key, label, enabled FROM providers ORDER BY key")
         .all<Omit<AdminProvider, "enabled"> & { enabled: number }>();
-      return results.map((row) => ({ ...row, enabled: Boolean(row.enabled) }));
+      return results.map((row) => ({ ...row, label: providerDisplayName(row.key, row.label), enabled: Boolean(row.enabled) }));
     },
     async listProducts() {
       const { results } = await db.prepare(
@@ -88,7 +88,7 @@ export function adminCatalog() {
       await db.prepare(`
         INSERT INTO providers (key, label, enabled) VALUES (?, ?, ?)
         ON CONFLICT(key) DO UPDATE SET label = excluded.label, enabled = excluded.enabled
-      `).bind(key, label, Number(enabled)).run();
+      `).bind(key, providerDisplayName(key, label), Number(enabled)).run();
     },
     async saveProduct({ slug, name, description, categorySlug, media, features, published }: AdminProduct) {
       await db.prepare(`

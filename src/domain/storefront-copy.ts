@@ -6,6 +6,11 @@ const fr = {
   shop: "Boutique", customerService: "Service client", help: "Aide & livraison", contact: "Contact",
   information: "Informations", privacy: "Confidentialité", terms: "Conditions générales", copyright: "Tous droits réservés.",
   brandDescription: "Des essentiels bien choisis pour le quotidien.", helpAndContact: "Aide et contact",
+  seo: {
+    site: "Découvrez la sélection DailyShop Africa et choisissez le catalogue disponible dans votre pays.",
+    home: "Découvrez la sélection DailyShop Africa pour le quotidien, les nouveautés et les offres disponibles dans votre pays.",
+    catalog: "Parcourez les produits de DailyShop Africa, comparez les sélections par pays et consultez les prix locaux.",
+  },
   mobileHome: {
     catalog: "Catalogue", selection: "La sélection", today: "du jour", seeAll: "Tout voir", discover: "À découvrir",
     item: "article", items: "articles", demoItems: "Articles de démo",
@@ -25,14 +30,14 @@ const fr = {
     categories: "Nos univers", explore: "Tout explorer", empty: "La sélection sera publiée ici.",
     popular: "Produits populaires", seeProducts: "Voir les produits", services: "Services de la boutique",
     localDelivery: "Livraison locale", deliveryTerms: "Conditions de livraison", payment: "Modes de paiement",
-    cashOnDelivery: "Paiement à la livraison", paymentDetails: "Fonctionnement du paiement", help: "Aide & contact",
+    paymentDetails: "Fonctionnement du paiement", help: "Aide & contact",
   },
   catalog: {
     breadcrumb: "Fil d’Ariane", filters: "Filtres des produits", search: "Rechercher", searchHint: "Ex. lampe, casque, cabas",
     category: "Catégorie", allCategories: "Toutes les catégories", sort: "Trier par", featured: "Notre sélection",
     priceAsc: "Prix croissant", priceDesc: "Prix décroissant", byCurrency: "par devise", filter: "Filtrer",
     product: "produit", empty: "Aucun produit ne correspond à ces filtres.", clear: "Effacer les filtres",
-    pagination: "Pagination", previous: "Précédent", next: "Suivant", of: "sur", new: "Nouveau", imageComing: "Photo à venir",
+    pagination: "Pagination", page: "Page", previous: "Précédent", next: "Suivant", of: "sur", new: "Nouveau", imageComing: "Photo à venir",
   },
   product: {
     order: "Commander", details: "Les détails", highlights: "Points forts", perUnit: "par unité",
@@ -65,7 +70,8 @@ const fr = {
     decrease: "Retirer une unité", increase: "Ajouter une unité",
     consent: "Autoriser l’enregistrement des paramètres de campagne pour ce test.", pending: "Un instant…", submit: "Continuer",
     invalid: "Vérifiez les champs, notamment le numéro de téléphone (8 à 15 chiffres) et la quantité.",
-    unavailable: "Ce produit est indisponible dans ce pays.", retry: "Actualisez la page et essayez de nouveau.",
+    unavailable: "Ce produit est indisponible dans ce pays.", notOrderable: "Ce produit ne peut pas être commandé en ligne pour le moment.",
+    retry: "Actualisez la page et essayez de nouveau.",
     done: "Aperçu terminé.", noOrder: "Aucune commande n’a été passée.", reference: "Référence", back: "Retour au catalogue",
   },
   notFound: { title: "Page introuvable", message: "Cette page est indisponible.", back: "Retour à la boutique" },
@@ -88,6 +94,11 @@ const en: typeof fr = {
   shop: "Shop", customerService: "Customer service", help: "Help & delivery", contact: "Contact",
   information: "Information", privacy: "Privacy", terms: "Terms and conditions", copyright: "All rights reserved.",
   brandDescription: "Well-chosen essentials for everyday life.", helpAndContact: "Help and contact",
+  seo: {
+    site: "Discover the DailyShop Africa selection and choose the catalog available in your country.",
+    home: "Discover the DailyShop Africa selection, new arrivals and offers available in your country.",
+    catalog: "Browse the DailyShop Africa catalog by country and see local prices.",
+  },
   hero: {
     title: "Everyday life,", emphasis: "reimagined.",
     description: "Discover essentials that feel like you.",
@@ -98,14 +109,14 @@ const en: typeof fr = {
     categories: "Shop by category", explore: "Explore all", empty: "The selection will appear here.",
     popular: "Popular products", seeProducts: "View products", services: "Store services",
     localDelivery: "Local delivery", deliveryTerms: "Delivery terms", payment: "Payment methods",
-    cashOnDelivery: "Cash on delivery", paymentDetails: "How payment works", help: "Help & contact",
+    paymentDetails: "How payment works", help: "Help & contact",
   },
   catalog: {
     breadcrumb: "Breadcrumb", filters: "Product filters", search: "Search", searchHint: "E.g. lamp, headphones, tote",
     category: "Category", allCategories: "All categories", sort: "Sort by", featured: "Featured",
     priceAsc: "Price low to high", priceDesc: "Price high to low", byCurrency: "by currency", filter: "Filter",
     product: "product", empty: "No products match these filters.", clear: "Clear filters",
-    pagination: "Pagination", previous: "Previous", next: "Next", of: "of", new: "New", imageComing: "Photo coming soon",
+    pagination: "Pagination", page: "Page", previous: "Previous", next: "Next", of: "of", new: "New", imageComing: "Photo coming soon",
   },
   product: {
     order: "Order now", details: "Product details", highlights: "Highlights", perUnit: "per unit",
@@ -138,12 +149,97 @@ const en: typeof fr = {
     decrease: "Remove one unit", increase: "Add one unit",
     consent: "Allow campaign details to be saved for this test.", pending: "Please wait…", submit: "Continue",
     invalid: "Check the fields, including the phone number (8 to 15 digits) and quantity.",
-    unavailable: "This product is unavailable in this country.", retry: "Refresh the page and try again.",
+    unavailable: "This product is unavailable in this country.", notOrderable: "This product cannot currently be ordered online.",
+    retry: "Refresh the page and try again.",
     done: "Preview complete.", noOrder: "No order was placed.", reference: "Reference", back: "Back to the catalog",
   },
   notFound: { title: "Page not found", message: "This page is unavailable.", back: "Back to the shop" },
 };
 
-export const storefrontCopy = { fr, en };
+const es: typeof fr = {
+  home: "Inicio", skip: "Ir al contenido", search: "Buscar un producto", submitSearch: "Buscar",
+  navigation: "Navegación principal", searchStore: "Buscar en la tienda",
+  country: "País", language: "Idioma", allCountries: "Todos los países", soon: "Próximamente",
+  allProducts: "Todos los productos", arrivals: "Novedades", seeArrivals: "Ver novedades",
+  shop: "Tienda", customerService: "Atención al cliente", help: "Ayuda y envíos", contact: "Contacto",
+  information: "Información", privacy: "Privacidad", terms: "Términos y condiciones", copyright: "Todos los derechos reservados.",
+  brandDescription: "Productos bien elegidos para el día a día.", helpAndContact: "Ayuda y contacto",
+  seo: {
+    site: "Descubre la selección de DailyShop Africa y elige el catálogo disponible en tu país.",
+    home: "Descubre los productos para el día a día, las novedades y las ofertas de DailyShop Africa disponibles en tu país.",
+    catalog: "Explora el catálogo de DailyShop Africa por país y consulta los precios locales.",
+  },
+  mobileHome: {
+    catalog: "Catálogo", selection: "La selección", today: "del día", seeAll: "Ver todo", discover: "Descubre más",
+    item: "artículo", items: "artículos", demoItems: "Artículos de demostración",
+    favorites: "Favoritos", save: "Agregar a favoritos", remove: "Quitar de favoritos",
+    myFavorites: "Mis favoritos", noFavorites: "Aún no tienes favoritos", browse: "Ver el catálogo",
+    filters: "Filtros y orden", allCategories: "Todas", anyPrice: "Cualquiera", cap: "Precio máximo",
+    featured: "Nuestra selección", apply: "Mostrar productos", reset: "Restablecer", chooseCountry: "Elige un país para filtrar por precio en su moneda.",
+    empty: "Toca el corazón de una foto para guardar el artículo.", close: "Cerrar", help: "Ayuda",
+  },
+  hero: {
+    title: "Tu día a día,", emphasis: "de otra manera.",
+    description: "Descubre productos que van contigo.",
+    explore: "Explorar el catálogo",
+  },
+  spotlight: { title: "Destacados", discover: "Ver el producto", pause: "Pausar el carrusel", play: "Reproducir el carrusel" },
+  homeSections: {
+    categories: "Compra por categoría", explore: "Ver todas", empty: "La selección aparecerá aquí.",
+    popular: "Productos populares", seeProducts: "Ver productos", services: "Servicios de la tienda",
+    localDelivery: "Envío local", deliveryTerms: "Condiciones de envío", payment: "Medios de pago",
+    paymentDetails: "Cómo funciona el pago", help: "Ayuda y contacto",
+  },
+  catalog: {
+    breadcrumb: "Ruta de navegación", filters: "Filtros de productos", search: "Buscar", searchHint: "Ej. lámpara, audífonos, bolso",
+    category: "Categoría", allCategories: "Todas las categorías", sort: "Ordenar por", featured: "Nuestra selección",
+    priceAsc: "Precio de menor a mayor", priceDesc: "Precio de mayor a menor", byCurrency: "por moneda", filter: "Filtrar",
+    product: "producto", empty: "Ningún producto coincide con estos filtros.", clear: "Quitar filtros",
+    pagination: "Paginación", page: "Página", previous: "Anterior", next: "Siguiente", of: "de", new: "Nuevo", imageComing: "Foto próximamente",
+  },
+  product: {
+    order: "Hacer pedido", details: "Detalles del producto", highlights: "Características", perUnit: "por unidad",
+    suggestions: "También te puede interesar", orderHeading: "Tu pedido", gallery: "Galería del producto",
+    photo: "Foto", video: "Video", missingPhoto: "Foto no disponible",
+    enlarge: "Ampliar foto", close: "Cerrar foto",
+  },
+  order: {
+    previewNote: "Formulario de demostración. Usa datos de contacto ficticios.", contact: "Datos de contacto del pedido",
+    deliveryNote: "DailyShop recopila tus datos de envío para transmitir tu solicitud a CODinAfrica.",
+    privacyLink: "Privacidad.",
+    address: "Dirección de entrega", sendOrder: "Enviar pedido",
+    deliveryConsent: "Autorizar el uso de los datos de campaña para medir el origen de este pedido.",
+    invalidDelivery: "Revisa la dirección de entrega (máximo 250 caracteres).",
+    received: "Solicitud recibida", awaitingTransfer: "DailyShop está preparando tu solicitud para enviarla a CODinAfrica. Conserva esta referencia.",
+    cancelled: "Solicitud cancelada", cancelledDetail: "La solicitud se cerró antes de enviarse.",
+    submitted: "Pedido enviado", confirmationPending: "CODinAfrica se pondrá en contacto contigo para confirmar el pedido.",
+    adcomboNote: "DailyShop envía tu nombre, teléfono, ciudad y dirección IP a AdCombo para tramitar tu pedido.",
+    termsLink: "Términos y condiciones.",
+    adcomboConfirmation: "El proveedor te llamará para confirmar tu solicitud.",
+    adcomboUnavailable: "El envío de pedidos no está disponible en este momento. Inténtalo más tarde.",
+    adcomboDuplicateTitle: "Solicitud ya registrada",
+    adcomboDuplicate: "Ya existe una solicitud para esta oferta. Espera la llamada del proveedor.",
+    adcomboVerificationTitle: "Envío pendiente de verificación",
+    adcomboVerification: "Estamos verificando que el proveedor recibió tu solicitud. Conserva esta referencia y evita hacer el pedido de nuevo.",
+    adcomboFailedTitle: "Solicitud no enviada",
+    adcomboFailed: "El proveedor no aceptó la solicitud. Contáctanos e indica esta referencia.",
+    name: "Nombre completo", nameHint: "Ej. Andrea García", phone: "Teléfono", city: "Ciudad", cityHint: "Tu ciudad",
+    example: "Ej.", quantity: "Cantidad", unitPrice: "Precio unitario", total: "Total estimado",
+    decrease: "Quitar una unidad", increase: "Agregar una unidad",
+    consent: "Autorizar que se guarden los datos de campaña de esta prueba.", pending: "Un momento…", submit: "Continuar",
+    invalid: "Revisa los campos, incluido el número de teléfono (entre 8 y 15 dígitos) y la cantidad.",
+    unavailable: "Este producto no está disponible en este país.", notOrderable: "Por el momento, este producto no se puede pedir en línea.",
+    retry: "Actualiza la página e inténtalo de nuevo.",
+    done: "Demostración completada.", noOrder: "No se realizó ningún pedido.", reference: "Referencia", back: "Volver al catálogo",
+  },
+  notFound: { title: "Página no encontrada", message: "Esta página no está disponible.", back: "Volver a la tienda" },
+};
+
+export const storefrontCopy = { fr, en, es };
 export type StorefrontLanguage = keyof typeof storefrontCopy;
 export type StorefrontCopy = typeof fr;
+export const storefrontLanguages = { fr: "Français", en: "English", es: "Español" } satisfies Record<StorefrontLanguage, string>;
+
+export function isStorefrontLanguage(value: unknown): value is StorefrontLanguage {
+  return typeof value === "string" && Object.hasOwn(storefrontLanguages, value);
+}

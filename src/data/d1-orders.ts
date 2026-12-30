@@ -9,8 +9,10 @@ type NewOrder = {
   offerId: string; unitPrice: number; currency: string; quantity: number; attribution?: Attribution;
 };
 
-export type OrderStatus = "MOCK_ACCEPTED" | "AWAITING_MANUAL_SUBMISSION" | "SUBMITTED" | "CANCELLED"
+export type OrderStatus = "AWAITING_MANUAL_SUBMISSION" | "SUBMITTED" | "CANCELLED"
   | "ADCOMBO_SENDING" | "ADCOMBO_UNCERTAIN" | "ADCOMBO_DUPLICATE" | "ADCOMBO_NOT_SENT" | "ADCOMBO_REJECTED";
+// Older databases can still contain records from the former test checkout.
+const visibleOrder = "o.status <> 'MOCK_ACCEPTED'";
 type NewDelivery = { fullName: string; phone: string; city: string; address: string; productName: string; externalOfferId: string };
 
 type AdcomboDetails = {
@@ -70,26 +72,27 @@ export async function saveAdcomboStatuses(statuses: AdcomboStatus[], checkedAt: 
   `).bind(JSON.stringify({ ...values, checkedAt, queued: false }), id, checkedAt)));
 }
 
-export async function registerOrder(reference: string, order: NewOrder, delivery?: NewDelivery) {
+export async function registerManualOrder(reference: string, order: NewOrder, delivery: NewDelivery) {
   const db = getD1();
   const { offerId, unitPrice, currency, quantity, attribution } = order;
-  const statements = [db.prepare(`
-    INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, attribution, createdAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(reference) DO NOTHING
-  `).bind(reference, offerId, delivery ? "AWAITING_MANUAL_SUBMISSION" : "MOCK_ACCEPTED", unitPrice, currency,
-    quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString())];
-  if (delivery) {
-    statements.push(db.prepare(`
+  const [, , current] = await db.batch<{ offerId: string; status: OrderStatus }>([
+    db.prepare(`
+      INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, attribution, createdAt)
+      VALUES (?, ?, 'AWAITING_MANUAL_SUBMISSION', ?, ?, ?, ?, ?) ON CONFLICT(reference) DO NOTHING
+    `).bind(reference, offerId, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString()),
+    db.prepare(`
       INSERT INTO orderDeliveryDetails (reference, fullName, phone, city, address, productName, externalOfferId)
       SELECT reference, ?, ?, ?, ?, ?, ? FROM orders
       WHERE reference = ? AND offerId = ? AND status = 'AWAITING_MANUAL_SUBMISSION'
       ON CONFLICT(reference) DO NOTHING
     `).bind(delivery.fullName, delivery.phone, delivery.city, delivery.address,
-      delivery.productName, delivery.externalOfferId, reference, offerId));
-  }
-  statements.push(db.prepare("SELECT offerId, status FROM orders WHERE reference = ?").bind(reference));
-  const results = await db.batch<{ offerId: string; status: OrderStatus }>(statements);
-  return results.at(-1)?.results[0];
+      delivery.productName, delivery.externalOfferId, reference, offerId),
+    db.prepare(`
+      SELECT o.offerId, o.status FROM orders o WHERE o.reference = ? AND ${visibleOrder}
+        AND coalesce(json_extract(o.affiliateDetails, '$.provider'), '') <> 'ADCOMBO'
+    `).bind(reference),
+  ]);
+  return current.results[0];
 }
 
 export async function closeManualOrder(reference: string, status: "SUBMITTED" | "CANCELLED", externalOrderId?: string) {
@@ -108,15 +111,10 @@ export async function closeManualOrder(reference: string, status: "SUBMITTED" | 
   return update.meta.changes > 0;
 }
 
-export async function deleteSimulatedOrder(reference: string) {
-  if (!(await hasAdminSession())) return;
-  await getD1().prepare("DELETE FROM orders WHERE reference = ? AND status = 'MOCK_ACCEPTED'").bind(reference).run();
-}
-
 export async function readOrderInMarket(reference: string, marketCode: string) {
   return await getD1().prepare(`
     SELECT o.status, json_extract(o.affiliateDetails, '$.provider') AS provider FROM orders o JOIN offers f ON f.id = o.offerId
-    WHERE o.reference = ? AND f.marketCode = ?
+    WHERE o.reference = ? AND f.marketCode = ? AND ${visibleOrder}
   `).bind(reference, marketCode).first<{ status: OrderStatus; provider: "ADCOMBO" | null }>();
 }
 
@@ -154,6 +152,7 @@ export async function readRecentOrders() {
       m.code AS marketCode, m.name AS marketName, m.locale, m.currency AS marketCurrency, m.delivery
     FROM orders o JOIN offers f ON f.id = o.offerId
     JOIN products p ON p.slug = f.productSlug JOIN markets m ON m.code = f.marketCode
+    WHERE ${visibleOrder}
     ORDER BY (o.status = 'AWAITING_MANUAL_SUBMISSION') DESC, o.createdAt DESC LIMIT 50
   `).all<RecentOrderRow>();
   return results.map(({ marketCode, marketName, locale, marketCurrency, delivery, createdAt, affiliateDetails, ...order }) => ({

@@ -54,13 +54,13 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     : standardPalette;
   const formattedPrice = formatPrice(price, market);
   const mode = checkoutMode(listing.offer);
-  const acceptsOrders = mode !== "simulation";
   const productUrl = new URL(path, siteOrigin).href;
-  const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : t.product.order;
+  const actionLabel = campaign?.actionLabel && (mode === "simulation" || !/simul|d[ée]mo|essayer le formulaire/i.test(campaign.actionLabel))
+    ? campaign.actionLabel : t.product.order;
   const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
   return <ProductThemeFrame className={`${styles.page} ${campaignClass}`} palette={palette} automatic={automatic}
     layout={campaign?.layout ?? "STANDARD"} font={campaign?.font} motion={campaign?.motion}>
-    {acceptsOrders && <StructuredData data={{
+    {mode && mode !== "simulation" && <StructuredData data={{
       "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description,
       url: productUrl, category: category.name,
       ...(previewPhoto && { image: media.filter(({ kind }) => kind === "IMAGE").map(({ src }) => new URL(src, siteOrigin).href) }),
@@ -79,11 +79,11 @@ export async function ProductPresentation({ listing, market, campaign, path, att
         {campaign?.subtitle && <p className={styles.subtitle}>{campaign.subtitle}</p>}
         <p className={styles.intro}>{description}</p>
         <p className={`${styles.price} detail-price`}>{formattedPrice}</p>
-        <a className={styles.cta} href="#commande">
+        {mode ? <a className={styles.cta} href="#commande">
           <ShoppingBag size={20} strokeWidth={1.75} aria-hidden />
           <span>{actionLabel}</span>
           <ArrowRight className={styles.ctaArrow} size={19} aria-hidden />
-        </a>
+        </a> : <p>{t.order.notOrderable}</p>}
       </header>
     </div>
 
@@ -111,12 +111,12 @@ export async function ProductPresentation({ listing, market, campaign, path, att
             <div><h3>{product.name}</h3><p>{formattedPrice} {t.product.perUnit}</p></div>
           </div>
         </section>
-        <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
+        {mode && <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
           <h2 id="product-order">{t.product.orderHeading}</h2>
           <p className={styles.orderPrice}>{formattedPrice} {t.product.perUnit}</p>
           <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution}
             copy={t.order} mode={mode} pagePath={path} embedded />
-        </section>
+        </section>}
       </div>
     </div>
     {suggestions.length > 0 && <section className={styles.suggestions} aria-labelledby="product-suggestions">

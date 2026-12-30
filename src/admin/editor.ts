@@ -1,6 +1,6 @@
 import "server-only";
 import type { AdminField } from "@/admin/form";
-import { campaignSchema, providerKeys } from "@/domain/catalog";
+import { campaignSchema, providerKeys, providerNames } from "@/domain/catalog";
 import { themeKeys } from "@/domain/product-theme";
 import { adminCatalog } from "@/admin/catalog-db";
 import { listMarketPresets, type MarketPreset } from "@/admin/market-presets";
@@ -84,7 +84,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       const records = await db.listProviders();
       const row = records.find(({ key }) => key === id);
       return { records: records.map(({ key, label }) => option(key, label)), fields: [
-        { name: "key", label: "Adaptateur de démonstration", value: row?.key, options: (row ? [row.key] : [...providerKeys]).map((key) => option(key)) },
+        { name: "key", label: "Intégration partenaire", value: row?.key, options: (row ? [row.key] : providerKeys).map((key) => option(key, providerNames[key])) },
         { name: "label", label: "Nom affiché", value: row?.label },
         { name: "enabled", label: "Partenaire actif", type: "checkbox", value: row?.enabled },
       ] };

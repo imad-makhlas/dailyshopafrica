@@ -1,3 +1,5 @@
+import type { StorefrontLanguage } from "./storefront-copy";
+
 export type Market = {
   code: string;
   name: string;
@@ -18,6 +20,15 @@ export const upcomingMarkets = [
   { code: "bf", name: "Burkina Faso" },
   { code: "tg", name: "Togo" },
 ] as const;
+
+export const marketCountryHeader = "x-dailyshop-country";
+let spanishRegionNames: Intl.DisplayNames | undefined;
+
+export function marketNameInLanguage({ code, name }: Pick<Market, "code" | "name">, language: StorefrontLanguage) {
+  if (language !== "es" || !/^[a-z]{2}$/.test(code)) return name;
+  spanishRegionNames ??= new Intl.DisplayNames("es", { type: "region", fallback: "none" });
+  return spanishRegionNames.of(code.toUpperCase()) ?? name;
+}
 
 export function marketHomePath(code?: string) {
   return !code || code === "ci" ? "/" : `/${code}`;

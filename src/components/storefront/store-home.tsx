@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
-import { getStorefrontCopy } from "@/data/storefront-language";
+import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category, Listing, Media } from "@/domain/catalog";
-import { formatPrice, type Market } from "@/domain/markets";
+import { formatPrice, marketNameInLanguage, type Market } from "@/domain/markets";
 import { ProductCard } from "./cards";
 import { StoreHero } from "./store-hero";
 import { CampaignSpotlight } from "./campaign-spotlight";
@@ -19,14 +19,14 @@ export async function StoreHome({ market, supportMarket, categories, arrivals, s
   selection: MarketListing[];
   campaigns: (MarketListing & { campaignSlug: string; media: Media[] })[];
 }) {
-  const t = await getStorefrontCopy();
+  const [t, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
   const sections = t.homeSections;
   const products = market ? `/${market.code}/products` : "/products";
   const supportCode = (market ?? supportMarket)?.code;
   const support = supportCode ? `/${supportCode}/support` : "#service-client";
   const featured = campaigns.map(({ listing, market, campaignSlug, media }) => ({
     name: listing.product.name,
-    country: market.name,
+    country: marketNameInLanguage(market, language),
     price: formatPrice(listing.price, market),
     image: media.find(({ kind }) => kind === "IMAGE")?.src
       ?? listing.product.media.find(({ kind }) => kind === "IMAGE")?.src,
@@ -57,7 +57,7 @@ export async function StoreHome({ market, supportMarket, categories, arrivals, s
     </section>}
     <section className="service-bar" aria-label={sections.services}>
       <Link href={supportCode ? `${support}#livraison` : support}><Truck size={26} strokeWidth={1.5} aria-hidden /><div><h2>{sections.localDelivery}</h2><p>{sections.deliveryTerms}</p></div></Link>
-      <Link href={supportCode ? `${support}#paiement` : support}><Banknote size={26} strokeWidth={1.5} aria-hidden /><div><h2>{market ? sections.cashOnDelivery : sections.payment}</h2><p>{sections.paymentDetails}</p></div></Link>
+      <Link href={supportCode ? `${support}#paiement` : support}><Banknote size={26} strokeWidth={1.5} aria-hidden /><div><h2>{sections.payment}</h2><p>{sections.paymentDetails}</p></div></Link>
       <Link href={supportCode ? `/${supportCode}/contact` : support}><Headphones size={25} strokeWidth={1.5} aria-hidden /><div><h2>{sections.help}</h2><p>{t.customerService}</p></div></Link>
     </section>
   </div>;

@@ -5,6 +5,20 @@ import { isProductVideo, legacyProductMediaPattern, productPhotoKeyPattern, prod
 export const providerKeys = ["CODINAFRICA", "ADCOMBO", "CLICKDEALER", "GOOGLE_SHEETS", "REST", "TRACKING_LINK"] as const;
 export type ProviderKey = (typeof providerKeys)[number];
 
+export const providerNames = {
+  CODINAFRICA: "CODinAfrica",
+  ADCOMBO: "AdCombo",
+  CLICKDEALER: "ClickDealer",
+  GOOGLE_SHEETS: "Google Sheets",
+  REST: "API REST",
+  TRACKING_LINK: "Lien affilié",
+} satisfies Record<ProviderKey, string>;
+
+export function providerDisplayName(key: ProviderKey, label: string) {
+  const name = providerNames[key];
+  return name?.toLowerCase() === label.toLowerCase() ? name : label;
+}
+
 export type Media = { src: string; alt: string; kind: "IMAGE" | "VIDEO"; photoColor?: string; themeColor?: string };
 export type Category = { slug: string; name: string; image: string };
 export type CatalogCategory = Category & { productCount: number };

@@ -1,6 +1,6 @@
 import { CategoryStrip } from "./category-strip";
 import Link from "next/link";
-import { usesD1 } from "@/data/d1";
+import { localDemoEnabled } from "@/data/d1";
 import { getStorefrontCopy } from "@/data/storefront-language";
 import type { CatalogCategory, Listing } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
@@ -41,7 +41,7 @@ export async function MobileStoreHome({ categories, selection }: {
     {discovery.length > 0 && <section className={styles.discovery} aria-labelledby="mobile-discovery">
       <div className={styles.heading}>
         <h2 id="mobile-discovery">{copy.discover}</h2>
-        <span>{usesD1() ? `${discovery.length} ${discovery.length === 1 ? copy.item : copy.items}` : copy.demoItems}</span>
+        <span>{localDemoEnabled() ? copy.demoItems : `${discovery.length} ${discovery.length === 1 ? copy.item : copy.items}`}</span>
       </div>
       <div className={styles.products}>{discovery.map(renderCard)}</div>
     </section>}

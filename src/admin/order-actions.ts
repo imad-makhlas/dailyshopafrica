@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { hasAdminSession } from "@/admin/access";
 import { usesD1 } from "@/data/d1";
-import { closeManualOrder, deleteSimulatedOrder, readAdcomboOrderIds, saveAdcomboStatuses } from "@/data/d1-orders";
+import { closeManualOrder, readAdcomboOrderIds, saveAdcomboStatuses } from "@/data/d1-orders";
 import { fetchAdcomboStatuses } from "@/integrations/adcombo";
 import { adcomboApiKey } from "@/integrations/checkout-mode";
 
@@ -35,15 +35,6 @@ export async function updateManualOrder(formData: FormData) {
   const externalOrderId = z.string().trim().max(250).safeParse(formData.get("externalOrderId") ?? "");
   if (!reference.success || !status.success || !externalOrderId.success) return;
   await closeManualOrder(reference.data, status.data, status.data === "SUBMITTED" ? externalOrderId.data || undefined : undefined);
-  revalidatePath("/admin");
-  redirect("/admin?section=orders");
-}
-
-export async function removeSimulatedOrder(formData: FormData) {
-  if (!usesD1() || !(await hasAdminSession())) return;
-  const reference = z.uuid().safeParse(formData.get("reference"));
-  if (!reference.success) return;
-  await deleteSimulatedOrder(reference.data);
   revalidatePath("/admin");
   redirect("/admin?section=orders");
 }

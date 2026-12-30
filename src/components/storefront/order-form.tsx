@@ -12,6 +12,7 @@ import styles from "./order-form.module.css";
 const initialState: OrderFormState = {};
 const placeholders: Record<string, { city: string; phone: string }> = {
   ci: { city: "Abidjan", phone: "0100000000" },
+  co: { city: "Bogotá", phone: "3000000000" },
   bf: { city: "Ouagadougou", phone: "70000000" },
   tg: { city: "Lomé", phone: "90000000" },
 };
@@ -21,7 +22,7 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
   copy: StorefrontCopy["order"]; mode: CheckoutMode; pagePath: string; embedded?: boolean;
 }) {
   const manual = mode === "codinafrica";
-  const live = mode !== "simulation";
+  const demo = mode === "simulation";
   const [state, action, pending] = useActionState(
     submitOrder.bind(null, market.code, slug, reference, mode, unitPrice, pagePath),
     initialState,
@@ -36,17 +37,17 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
   return <form action={action} className={`order-form ${styles.form}`} data-embedded={embedded ? "" : undefined}>
     <input type="hidden" name="reference" value={reference} />
     {entries.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-    <p className={styles.previewNote}>{manual ? copy.deliveryNote : live ? copy.adcomboNote : copy.previewNote}
-      {live && <> <a className="underline" href={`/${market.code}/privacy`}>{copy.privacyLink}</a></>}
+    <p className={styles.deliveryNote}>{demo ? copy.previewNote : manual ? copy.deliveryNote : copy.adcomboNote}
+      {!demo && <> <a className="underline" href={`/${market.code}/privacy`}>{copy.privacyLink}</a></>}
       {mode === "adcombo" && <> <a className="underline" href={`/${market.code}/terms`}>{copy.termsLink}</a></>}
     </p>
     <fieldset className={styles.fields} aria-label={copy.contact}>
-      <label className="field">{copy.name}<input name="name" required minLength={2} maxLength={100} autoComplete={live ? "name" : "off"} placeholder={live ? undefined : copy.nameHint} value={fields.name} onChange={(event) => setField("name", event.target.value)} /></label>
-      <label className="field">{copy.phone}<input type="tel" name="phone" required maxLength={20} autoComplete={live ? "tel" : "off"} placeholder={`${copy.example} ${hints?.phone ?? "0100000000"}`} value={fields.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
+      <label className="field">{copy.name}<input name="name" required minLength={2} maxLength={100} autoComplete={demo ? "off" : "name"} placeholder={demo ? copy.nameHint : undefined} value={fields.name} onChange={(event) => setField("name", event.target.value)} /></label>
+      <label className="field">{copy.phone}<input type="tel" name="phone" required maxLength={20} autoComplete={demo ? "off" : "tel"} placeholder={hints ? `${copy.example} ${hints.phone}` : undefined} value={fields.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
       {manual && <label className="field">{copy.address}<input name="address" required maxLength={250}
         autoComplete="street-address" value={fields.address} onChange={(event) => setField("address", event.target.value)} /></label>}
       <div className={styles.lastRow}>
-        <label className="field">{copy.city}<input name="city" required minLength={2} maxLength={100} autoComplete={live ? "address-level2" : "off"} placeholder={hints ? `${copy.example} ${hints.city}` : copy.cityHint} value={fields.city} onChange={(event) => setField("city", event.target.value)} /></label>
+        <label className="field">{copy.city}<input name="city" required minLength={2} maxLength={100} autoComplete={demo ? "off" : "address-level2"} placeholder={hints ? `${copy.example} ${hints.city}` : copy.cityHint} value={fields.city} onChange={(event) => setField("city", event.target.value)} /></label>
         <div className={`field ${styles.quantity}`}>
           <label htmlFor={quantityId}>{copy.quantity}</label>
           <div>
@@ -64,11 +65,11 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
       <div><dt>{copy.total}</dt><dd><output htmlFor={quantityId} aria-live="polite">{quantity.success ? formatPrice(unitPrice * quantity.data, market) : "—"}</output></dd></div>
     </dl>
     {entries.length > 0 && <label className={styles.consent}>
-      <input type="checkbox" name="attributionConsent" /> {live ? copy.deliveryConsent : copy.consent}
+      <input type="checkbox" name="attributionConsent" /> {demo ? copy.consent : copy.deliveryConsent}
     </label>}
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
     <Button className={styles.submit} type="submit" disabled={pending}>
-      {pending ? copy.pending : live ? copy.sendOrder : copy.submit} <ArrowRight size={16} aria-hidden />
+      {pending ? copy.pending : demo ? copy.submit : copy.sendOrder} <ArrowRight size={16} aria-hidden />
     </Button>
   </form>;
 }

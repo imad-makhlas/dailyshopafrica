@@ -10,11 +10,10 @@ export async function generateMetadata({ searchParams }: PageProps<"/products">)
   const [query, t, language] = await Promise.all([searchParams, getStorefrontCopy(), getStorefrontLanguage()]);
   const metadata = catalogMetadata({
     title: t.allProducts,
-    description: language === "en" ? "Browse the DailyShop Africa catalog by country and see local prices."
-      : "Parcourez les produits de DailyShop Africa, comparez les sélections par pays et consultez les prix locaux.",
+    description: t.seo.catalog,
     path: "/products",
     locale: language,
-  }, query);
+  }, query, { pageLabel: t.catalog.page.toLocaleLowerCase(language) });
   return query.country ? { ...metadata, alternates: undefined, robots: noIndex } : metadata;
 }
 

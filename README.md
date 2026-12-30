@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir [la boutique](http://localhost:3000/). Next.js en développement affiche les huit produits de démonstration.
+Ouvrir [la boutique](http://localhost:3000/). En développement sans D1, Next.js affiche les produits d’exemple et permet d’essayer le formulaire sans enregistrer ni transmettre de commande.
 
 ## Tester D1 et R2 en local
 
@@ -38,7 +38,7 @@ Dans l’admin, créer une catégorie, un produit et une offre pour un pays acti
 ## Fiches produit et pages de campagne
 
 1. Dans **Produits**, renseigner le nom, la description et les caractéristiques, puis importer une photo. Le bouton **Choisir comme principale** fixe le visuel utilisé pour la palette. Les pixels au bord de la photo servent à estimer le fond et la couleur retenue est enregistrée avec le média au moment de la sauvegarde.
-2. Publier le produit et activer son offre dans le pays voulu. La fiche standard se trouve sous `/{pays}/products/{slug-produit}`. Elle présente le prix, les détails et le formulaire de simulation. Le prix total suit la quantité sélectionnée.
+2. Publier le produit et activer son offre dans le pays voulu. La fiche standard se trouve sous `/{pays}/products/{slug-produit}`. Le formulaire est disponible dès qu’un mode de transmission de l’offre est actif. Le prix total suit la quantité sélectionnée.
 3. Pour une publicité, créer une page dans **Pages de campagne** avec l’offre, un slug distinct, un titre et un texte adaptés à la création publicitaire. La campagne publiée se trouve sous `/{pays}/landing/{slug-campagne}`. Laisser les photos vides pour utiliser la galerie du produit. Ajouter un lien HTTPS direct vers une vidéo MP4 ou WebM pour une démonstration vidéo.
 
 Tant qu’une campagne est publiée pour l’offre d’un produit, l’adresse du produit redirige vers sa page de campagne en conservant les paramètres de la publicité. Dépublier la dernière campagne de cette offre rétablit sa fiche standard sur fond blanc. Si plusieurs campagnes sont publiées, le catalogue utilise celle dont le slug correspond au produit, ou le premier slug par ordre alphabétique. Chaque publicité peut utiliser directement l’adresse de sa propre campagne.
@@ -47,11 +47,11 @@ Les deux pages partagent la présentation du produit, les points forts renseign�
 
 Les campagnes partent des couleurs de la photo principale, avec une palette de secours par catégorie. Le champ **Teinte par défaut des campagnes** du produit permet de fixer une teinte hexadécimale. Dans **Couleurs de la campagne**, renseigner les valeurs propres à chaque publicité. Le contraste du texte est ajusté lorsque nécessaire. Les mises en page, les photos, les avantages, le texte du bouton, l’ordre des sections sur mobile et l’animation se règlent par campagne.
 
-La migration `0002_multiple_campaigns.sql` conserve les campagnes existantes et permet plusieurs slugs pour une même offre. Appliquer les migrations D1 avant de créer une deuxième campagne sur une offre. Les liens UTM continuent à fonctionner dans les simulations avec le consentement prévu dans le formulaire.
+La migration `0002_multiple_campaigns.sql` conserve les campagnes existantes et permet plusieurs slugs pour une même offre. Appliquer les migrations D1 avant de créer une deuxième campagne sur une offre. Les paramètres UTM sont associés à la commande avec le consentement du client.
 
 ## Commandes affiliées CODinAfrica
 
-Les commandes affiliées sont transmises via le dashboard de CODinAfrica. Appliquer les migrations D1 `0003_external_order_reference.sql` et `0004_codinafrica_manual_orders.sql` avant de déployer cette version. Les offres existantes restent en simulation par défaut.
+Les commandes affiliées sont transmises via le dashboard de CODinAfrica. Appliquer les migrations D1 `0003_external_order_reference.sql` et `0004_codinafrica_manual_orders.sql` avant de déployer cette version. La prise de commandes s’active offre par offre.
 
 1. Une fois l’offre acceptée chez CODinAfrica, ouvrir **Offres & tarifs** dans DailyShop et cocher **Accepter les commandes à saisir manuellement dans CODinAfrica**.
 2. Dans **Commandes**, ouvrir une demande **À transmettre** et recopier les champs dans **New Order**. Pour traiter un lot, choisir le pays de l’entrepôt et télécharger le CSV des demandes en attente. Dans **Import Orders → Flexible import**, choisir le même pays, charger le CSV directement et vérifier la correspondance des colonnes et l’offre à l’étape de prévisualisation.
@@ -74,7 +74,7 @@ Le formulaire précise quand des coordonnées de livraison sont demandées. Elle
 
 Le domaine canonique est `https://dailyshopafrica.store`. Après le déploiement, vérifier ce domaine dans Google Search Console et y soumettre `https://dailyshopafrica.store/sitemap.xml`. Le sitemap liste les pages des offres disponibles dans D1, leur catalogue et leurs catégories, avec la campagne principale quand elle remplace la fiche produit.
 
-Les résultats de recherche interne, les variantes de tri, les campagnes secondaires, les pages de commande et les textes provisoires sont exclus de l’indexation. Les fiches ouvertes à la commande publient un balisage produit JSON-LD avec le prix et la devise de l’offre. Les fiches en simulation conservent leurs métadonnées de référencement sans balisage d’offre.
+Les résultats de recherche interne, les variantes de tri, les campagnes secondaires, les pages de commande et les textes provisoires sont exclus de l’indexation. Les fiches ouvertes à la commande publient un balisage produit JSON-LD avec le prix et la devise de l’offre.
 
 ## Mettre en service la base de production
 
@@ -104,15 +104,15 @@ npx playwright install chromium
 npm test
 ```
 
-Après `npm run build:cloudflare`, exécuter `npm run test:d1` pour tester la recherche, l’admin et la simulation de commande avec un état D1 local dédié.
+Après `npm run build:cloudflare`, exécuter `npm run test:d1` pour tester la recherche, l’admin et le parcours de commande dans une base D1 locale dédiée.
 
 ## Structure
 
 - `src/app` contient les routes, `src/components` les composants et `src/admin` les opérations du back-office.
 - `src/domain` contient les modèles métier et la validation. `src/data` regroupe les accès au catalogue et aux commandes.
-- `src/integrations` contient les adaptateurs partenaires simulés. Les commandes de démo enregistrent le produit, la quantité, le prix, la devise et, le cas échéant, les paramètres UTM autorisés. Les noms, numéros de téléphone et villes sont validés puis écartés.
+- `src/integrations` détermine si une offre accepte des commandes et contient l’adaptateur API AdCombo. Les demandes CODinAfrica sont stockées dans la file de saisie manuelle.
 
-Avant la mise en ligne publique, remplacer les contenus de démo et les mentions légales provisoires. L’indexation est désactivée dans la démo.
+Avant la publication, compléter les mentions légales et vérifier les produits publiés dans D1.
 
 ## Demo photography
 
