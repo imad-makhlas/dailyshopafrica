@@ -19,6 +19,7 @@ const marketCode = z.string().trim().regex(/^[a-z]{2}$/);
 const short = z.string().trim().min(1).max(120);
 const checked = z.preprocess((value) => value === "on", z.boolean());
 const optionalColor = z.preprocess((value) => value === "" ? undefined : value, colorSchema.optional());
+const offerPrice = z.coerce.number().int().min(1).max(100000000);
 const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const fields = z.discriminatedUnion("section", [
   z.object({ section: z.literal("categories"), slug, name: short, image: z.string().trim().max(120) }),
@@ -30,7 +31,9 @@ const fields = z.discriminatedUnion("section", [
     features: z.string().max(1200), media: z.string().max(1000), published: checked,
     photoColor: optionalColor, themeColor: optionalColor }),
   z.object({ section: z.literal("offers"), marketCode, productSlug: slug, providerKey: z.enum(providerKeys),
-    externalId: z.string().trim().max(120), price: z.coerce.number().int().min(1).max(100000000), active: checked, popular: checked, isNew: checked,
+    externalId: z.string().trim().max(120), price: offerPrice,
+    previousPrice: z.preprocess((value) => value === "" ? undefined : value, offerPrice.optional()),
+    active: checked, popular: checked, isNew: checked,
     manualFulfillment: checked, adcomboApi: checked, adcomboVariantId: z.string().trim().max(100).optional() }),
   z.object({
     section: z.literal("campaigns"), recordId: short.optional(), offerId: short, slug, published: checked,
@@ -100,7 +103,10 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "offers": {
-        const { marketCode, productSlug, providerKey, manualFulfillment, adcomboApi, adcomboVariantId } = data.data;
+        const { marketCode, productSlug, providerKey, price, previousPrice, manualFulfillment, adcomboApi, adcomboVariantId } = data.data;
+        if (previousPrice !== undefined && previousPrice <= price) {
+          return { message: "L’ancien prix doit être supérieur au prix actuel." };
+        }
         if (manualFulfillment && providerKey !== "CODINAFRICA") {
           return { message: "La saisie manuelle est disponible pour les offres CODinAfrica." };
         }
@@ -113,7 +119,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         if (!(await db.offerReferencesExist(marketCode, productSlug, providerKey, Boolean(newMarket)))) {
           return { message: "Le pays, le produit ou le partenaire est introuvable." };
         }
-        await db.saveOffer({ ...data.data, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
+        await db.saveOffer({ ...data.data, previousPrice: previousPrice ?? null, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
           id: randomUUID() }, newMarket);
         break;
       }

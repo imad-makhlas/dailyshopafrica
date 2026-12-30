@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-rea
 import { getCatalogCards } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import { catalogPageSize, filtersSchema, type Category } from "@/domain/catalog";
-import { formatPrice, marketHomePath, marketNameInLanguage, upcomingMarkets, type Market } from "@/domain/markets";
+import { formatOfferPrices, marketHomePath, marketNameInLanguage, upcomingMarkets, type Market } from "@/domain/markets";
 import { Button } from "@/components/ui/button";
 import { CategoryStrip } from "./category-strip";
 import { CatalogResults } from "./catalog-results";
@@ -101,12 +101,12 @@ export async function CatalogView({ market, markets, categories, search, categor
       <CategoryStrip categories={categories} label={t.homeSections.categories} product={labels.product}
         current={filters.category} base={base + "/products"} query={pageQuery(1, false)} />
     </div>}
-    <CatalogResults savedOnly={savedOnly} copy={t.mobileHome} labels={labels} multi={Boolean(!market && markets && markets.length > 1)}
+    <CatalogResults savedOnly={savedOnly} copy={t.mobileHome} labels={labels} pricing={t.pricing} multi={Boolean(!market && markets && markets.length > 1)}
       reset={savedOnly ? "/favorites" : base + "/products"} featured={filters.sort === "featured"}
       filtered={Boolean(filters.q || filters.maxPrice || filters.category)} offset={(filters.page - 1) * catalogPageSize} limit={catalogPageSize}
       items={entries.map(entry => ({
         href: `/${entry.code}/products/${entry.slug}`, image: entry.image, name: entry.name,
-        price: formatPrice(entry.price, entry), missing: labels.imageComing, category: entry.categoryName,
+        ...formatOfferPrices(entry, entry), missing: labels.imageComing, category: entry.categoryName,
         country: market ? undefined : { code: entry.code, name: marketNameInLanguage({ code: entry.code, name: entry.marketName }, language) },
         badge: entry.isNew ? labels.new : undefined,
       }))} />

@@ -10,11 +10,12 @@ import { StructuredData } from "@/components/storefront/structured-data";
 import { getProductSuggestions } from "@/data/storefront";
 import { getStorefrontCopy } from "@/data/storefront-language";
 import type { Campaign, Listing } from "@/domain/catalog";
-import { currencyFractionDigits, formatPrice, type Market } from "@/domain/markets";
+import { currencyFractionDigits, formatOfferPrices, type Market } from "@/domain/markets";
 import type { Attribution } from "@/domain/order";
 import { productPalette } from "@/domain/product-theme";
 import { siteOrigin } from "@/domain/seo";
 import { checkoutMode } from "@/integrations/checkout-mode";
+import { OfferPrice } from "./offer-price";
 import styles from "./product-presentation.module.css";
 
 const benefitIcons = [Package, Sparkles, Gift];
@@ -34,7 +35,9 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution;
 }) {
   const { product, category, price } = listing;
-  const [suggestions, t] = await Promise.all([getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy()]);
+  const [suggestions, t, mode] = await Promise.all([
+    getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy(), checkoutMode(listing.offer),
+  ]);
   const base = `/${market.code}`;
   const description = campaign?.intro ?? summary(product.description);
   const details = campaign?.details || (description !== product.description ? product.description : undefined);
@@ -52,8 +55,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   const palette = campaign
     ? productPalette(product.categorySlug, savedColor ?? (automatic ? "#596a5f" : undefined), overrides)
     : standardPalette;
-  const formattedPrice = formatPrice(price, market);
-  const mode = checkoutMode(listing.offer);
+  const prices = formatOfferPrices(listing, market);
   const productUrl = new URL(path, siteOrigin).href;
   const actionLabel = campaign?.actionLabel && (mode === "simulation" || !/simul|d[ée]mo|essayer le formulaire/i.test(campaign.actionLabel))
     ? campaign.actionLabel : t.product.order;
@@ -78,7 +80,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
         <h1>{campaign?.title ?? product.name}</h1>
         {campaign?.subtitle && <p className={styles.subtitle}>{campaign.subtitle}</p>}
         <p className={styles.intro}>{description}</p>
-        <p className={`${styles.price} detail-price`}>{formattedPrice}</p>
+        <p className={`${styles.price} detail-price`}><OfferPrice {...prices} labels={t.pricing} /></p>
         {mode ? <a className={styles.cta} href="#commande">
           <ShoppingBag size={20} strokeWidth={1.75} aria-hidden />
           <span>{actionLabel}</span>
@@ -108,12 +110,12 @@ export async function ProductPresentation({ listing, market, campaign, path, att
             {previewPhoto && <div className={styles.summaryPhoto}>
               <Image src={previewPhoto.src} alt="" fill sizes="90px" />
             </div>}
-            <div><h3>{product.name}</h3><p>{formattedPrice} {t.product.perUnit}</p></div>
+            <div><h3>{product.name}</h3><p>{prices.price} {t.product.perUnit}</p></div>
           </div>
         </section>
         {mode && <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
           <h2 id="product-order">{t.product.orderHeading}</h2>
-          <p className={styles.orderPrice}>{formattedPrice} {t.product.perUnit}</p>
+          <p className={styles.orderPrice}>{prices.price} {t.product.perUnit}</p>
           <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution}
             copy={t.order} mode={mode} pagePath={path} embedded />
         </section>}

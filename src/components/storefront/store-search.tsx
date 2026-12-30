@@ -65,11 +65,11 @@ export function StoreSearch({ categories, catalog, search, language, market }: {
       {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
       {sort !== "featured" && <input type="hidden" name="sort" value={sort} />}
       <button type="button" className="home-search-filters" aria-label={t.catalog.filters} aria-haspopup="dialog"
-        data-active={active} onClick={() => dialog.current?.showModal()}>
+        aria-controls={id} data-active={active} onClick={() => dialog.current?.showModal()}>
         <SlidersHorizontal size={18} strokeWidth={1.7} aria-hidden />
       </button>
     </form>
-    <dialog ref={dialog} className={styles.filterSheet} aria-labelledby={id}
+    <dialog ref={dialog} id={id} className={styles.filterSheet} aria-labelledby={`${id}-title`}
       onClose={event => event.currentTarget.querySelector("form")?.reset()}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <form key={path + params.toString()} onSubmit={event => {
@@ -77,26 +77,30 @@ export function StoreSearch({ categories, catalog, search, language, market }: {
         apply(new FormData(event.currentTarget));
       }}>
         <div className={styles.sheetHeading}>
-          <h2 id={id}>{copy.filters}</h2>
-          <button type="button" aria-label={copy.close} onClick={() => dialog.current?.close()}><X size={27} strokeWidth={1.7} /></button>
+          <h2 id={`${id}-title`}>{copy.filters}</h2>
+          <button type="button" aria-label={copy.close} onClick={() => dialog.current?.close()}><X size={21} strokeWidth={1.75} aria-hidden /></button>
         </div>
-        <Choices title={t.catalog.category} name="category" selected={category} options={[
-          { value: "", label: copy.allCategories }, ...categories.map(c => ({ value: c.slug, label: c.name })),
-        ]} />
-        {market ? <Choices title={copy.cap} name="maxPrice" selected={maxPrice} options={[
-          { value: "", label: copy.anyPrice }, ...caps.map(value => ({ value: String(value), label: formatPrice(value, market) })),
-        ]} /> : <p>{copy.chooseCountry}</p>}
-        <Choices title={t.catalog.sort} name="sort" selected={sort} options={[
-          { value: "featured", label: copy.featured },
-          ...(sort === "new" ? [{ value: "new", label: t.arrivals }] : []),
-          { value: "price-asc", label: t.catalog.priceAsc },
-          { value: "price-desc", label: t.catalog.priceDesc },
-        ]} />
-        <button type="submit" className={styles.primary}>{copy.apply}</button>
-        <button type="button" className={styles.reset} onClick={() => {
-          if (text.current) text.current.value = "";
-          apply(new FormData());
-        }}>{copy.reset}</button>
+        <div className={styles.sheetOptions}>
+          <Choices title={t.catalog.category} name="category" selected={category} options={[
+            { value: "", label: copy.allCategories }, ...categories.map(c => ({ value: c.slug, label: c.name })),
+          ]} />
+          {market ? <Choices title={copy.cap} name="maxPrice" selected={maxPrice} options={[
+            { value: "", label: copy.anyPrice }, ...caps.map(value => ({ value: String(value), label: formatPrice(value, market) })),
+          ]} /> : <p>{copy.chooseCountry}</p>}
+          <Choices title={t.catalog.sort} name="sort" selected={sort} options={[
+            { value: "featured", label: copy.featured },
+            ...(sort === "new" ? [{ value: "new", label: t.arrivals }] : []),
+            { value: "price-asc", label: t.catalog.priceAsc },
+            { value: "price-desc", label: t.catalog.priceDesc },
+          ]} />
+        </div>
+        <div className={styles.sheetActions}>
+          <button type="button" className={styles.reset} onClick={() => {
+            if (text.current) text.current.value = "";
+            apply(new FormData());
+          }}>{copy.reset}</button>
+          <button type="submit" className={styles.primary}>{copy.apply}</button>
+        </div>
       </form>
     </dialog>
   </>;

@@ -26,6 +26,7 @@ const fr = {
     explore: "Explorer le catalogue",
   },
   spotlight: { title: "À la une", discover: "Découvrir le produit", pause: "Mettre en pause", play: "Lancer le défilement" },
+  pricing: { current: "Prix actuel", previous: "Ancien prix" },
   homeSections: {
     categories: "Nos univers", explore: "Tout explorer", empty: "La sélection sera publiée ici.",
     popular: "Produits populaires", seeProducts: "Voir les produits", services: "Services de la boutique",
@@ -105,6 +106,7 @@ const en: typeof fr = {
     explore: "Explore the catalog",
   },
   spotlight: { title: "In the spotlight", discover: "Discover the product", pause: "Pause slideshow", play: "Play slideshow" },
+  pricing: { current: "Current price", previous: "Previous price" },
   homeSections: {
     categories: "Shop by category", explore: "Explore all", empty: "The selection will appear here.",
     popular: "Popular products", seeProducts: "View products", services: "Store services",
@@ -184,6 +186,7 @@ const es: typeof fr = {
     explore: "Explorar el catálogo",
   },
   spotlight: { title: "Destacados", discover: "Ver el producto", pause: "Pausar el carrusel", play: "Reproducir el carrusel" },
+  pricing: { current: "Precio actual", previous: "Precio anterior" },
   homeSections: {
     categories: "Compra por categoría", explore: "Ver todas", empty: "La selección aparecerá aquí.",
     popular: "Productos populares", seeProducts: "Ver productos", services: "Servicios de la tienda",

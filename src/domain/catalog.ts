@@ -34,6 +34,7 @@ export type Listing = {
   product: Product;
   category: Category;
   price: number;
+  previousPrice?: number;
   popular: boolean;
   isNew: boolean;
   campaignSlug?: string;

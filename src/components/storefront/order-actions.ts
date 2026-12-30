@@ -23,7 +23,7 @@ export async function submitOrder(
   const [market, listing] = await Promise.all([requireMarket(code), getListing(code, slug)]);
   if (!listing) return { message: copy.unavailable };
 
-  const currentMode = checkoutMode(listing.offer);
+  const currentMode = await checkoutMode(listing.offer);
   if (!currentMode) return { message: copy.notOrderable };
   if (mode !== currentMode || listing.price !== displayedPrice) return { message: copy.retry };
 

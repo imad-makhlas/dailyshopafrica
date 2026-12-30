@@ -33,12 +33,14 @@ npm run preview:cloudflare
 
 Ouvrir [la boutique locale](http://localhost:8787/) ou [l’administration locale](http://localhost:8787/admin). Le seed local ajoute des produits de démonstration. Sous Windows, OpenNext recommande WSL.
 
+Pour tester le formulaire avec le catalogue D1 local, lancer `npm run preview:cloudflare -- --var LOCAL_CHECKOUT_PREVIEW:1`. Sur une adresse de boucle locale, ce mode ouvre le formulaire et affiche une confirmation d’aperçu sans enregistrer de commande ni l’envoyer à un partenaire.
+
 Dans l’admin, créer une catégorie, un produit et une offre pour un pays actif. Une offre disponible associée à un produit publié et à un partenaire actif s’affiche dans le catalogue de ce pays.
 
 ## Fiches produit et pages de campagne
 
 1. Dans **Produits**, renseigner le nom, la description et les caractéristiques, puis importer une photo. Le bouton **Choisir comme principale** fixe le visuel utilisé pour la palette. Les pixels au bord de la photo servent à estimer le fond et la couleur retenue est enregistrée avec le média au moment de la sauvegarde.
-2. Publier le produit et activer son offre dans le pays voulu. La fiche standard se trouve sous `/{pays}/products/{slug-produit}`. Le formulaire est disponible dès qu’un mode de transmission de l’offre est actif. Le prix total suit la quantité sélectionnée.
+2. Publier le produit et activer son offre dans le pays voulu. La fiche standard se trouve sous `/{pays}/products/{slug-produit}`. Dans **Offres & tarifs**, renseigner le prix actuel et, pour afficher un prix barré, un ancien prix supérieur dans la même unité. Le formulaire est disponible dès qu’un mode de transmission de l’offre est actif. Le total est calculé à partir du prix actuel et de la quantité sélectionnée.
 3. Pour une publicité, créer une page dans **Pages de campagne** avec l’offre, un slug distinct, un titre et un texte adaptés à la création publicitaire. La campagne publiée se trouve sous `/{pays}/landing/{slug-campagne}`. Laisser les photos vides pour utiliser la galerie du produit. Ajouter un lien HTTPS direct vers une vidéo MP4 ou WebM pour une démonstration vidéo.
 
 Tant qu’une campagne est publiée pour l’offre d’un produit, l’adresse du produit redirige vers sa page de campagne en conservant les paramètres de la publicité. Dépublier la dernière campagne de cette offre rétablit sa fiche standard sur fond blanc. Si plusieurs campagnes sont publiées, le catalogue utilise celle dont le slug correspond au produit, ou le premier slug par ordre alphabétique. Chaque publicité peut utiliser directement l’adresse de sa propre campagne.

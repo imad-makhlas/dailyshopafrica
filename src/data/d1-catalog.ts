@@ -11,7 +11,7 @@ const availableOffers = `
   JOIN categories c ON c.slug = p.categorySlug
 `;
 const listingFields = `
-  o.id, o.price, o.popular, o.isNew, o.providerKey, o.externalId, o.manualFulfillment, o.adcomboApi, o.adcomboVariantId,
+  o.id, o.price, o.previousPrice, o.popular, o.isNew, o.providerKey, o.externalId, o.manualFulfillment, o.adcomboApi, o.adcomboVariantId,
   p.slug, p.name, p.description, p.features, p.media,
   c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage
 `;
@@ -22,7 +22,7 @@ const allSearchTermsMatch = `NOT EXISTS (
 )`;
 
 type ListingRow = {
-  id: string; price: number; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
+  id: string; price: number; previousPrice: number | null; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
   manualFulfillment: number;
   adcomboApi: number; adcomboVariantId: string | null;
   slug: string; name: string; description: string; features: string; media: string;
@@ -39,7 +39,7 @@ function toListing(row: ListingRow): Listing {
       features: JSON.parse(row.features) as string[], media: JSON.parse(row.media) as Media[],
     },
     category: { slug: row.categorySlug, name: row.categoryName, image: row.categoryImage },
-    price: row.price, popular: Boolean(row.popular), isNew: Boolean(row.isNew),
+    price: row.price, previousPrice: row.previousPrice ?? undefined, popular: Boolean(row.popular), isNew: Boolean(row.isNew),
     offer: {
       id: row.id, provider: row.providerKey, externalId: row.externalId,
       manualFulfillment: Boolean(row.manualFulfillment),
@@ -130,13 +130,13 @@ export async function readCatalogCards(filters: CatalogFilters, code?: string) {
     "price-desc": "m.currency, o.price DESC",
   };
   const { results } = await getD1().prepare(`
-    SELECT o.price, o.isNew, p.slug, p.name, c.name AS categoryName,
+    SELECT o.price, o.previousPrice, o.isNew, p.slug, p.name, c.name AS categoryName,
       m.code, m.name AS marketName, m.locale, m.currency,
       (SELECT json_extract(value, '$.src') FROM json_each(p.media)
        WHERE json_extract(value, '$.kind') = 'IMAGE' ORDER BY key LIMIT 1) AS image
     ${availableOffers} WHERE ${conditions.join(" AND ")}
     ORDER BY ${order[filters.sort]}, o.marketCode, ${position}
-  `).bind(...params).all<Pick<InternationalRow, "price" | "isNew" | "slug" | "name" | "categoryName" | "code" | "marketName" | "locale" | "currency"> & { image: string | null }>();
+  `).bind(...params).all<Pick<InternationalRow, "price" | "previousPrice" | "isNew" | "slug" | "name" | "categoryName" | "code" | "marketName" | "locale" | "currency"> & { image: string | null }>();
   return results;
 }
 

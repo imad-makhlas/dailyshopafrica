@@ -9,7 +9,7 @@ type AdminMarket = Market & { active: boolean };
 type AdminProvider = { key: ProviderKey; label: string; enabled: boolean };
 type AdminOffer = {
   id: string; marketCode: string; productSlug: string; providerKey: ProviderKey; externalId: string;
-  price: number; active: boolean; popular: boolean; isNew: boolean; manualFulfillment: boolean;
+  price: number; previousPrice: number | null; active: boolean; popular: boolean; isNew: boolean; manualFulfillment: boolean;
   adcomboApi: boolean; adcomboVariantId: string | null;
 };
 type AdminCampaign = { id: string; offerId: string; marketCode: string; slug: string; config: unknown; published: boolean };
@@ -45,7 +45,7 @@ export function adminCatalog() {
     },
     async listOffers() {
       const { results } = await db.prepare(`
-        SELECT id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+        SELECT id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
           manualFulfillment, adcomboApi, adcomboVariantId
         FROM offers ORDER BY marketCode, productSlug
       `).all<Omit<AdminOffer, "active" | "popular" | "isNew" | "manualFulfillment" | "adcomboApi"> & {
@@ -100,17 +100,17 @@ export function adminCatalog() {
       `).bind(slug, name, description, categorySlug, JSON.stringify(media), JSON.stringify(features),
         Number(published), normalizeSearch(`${name} ${description}`)).run();
     },
-    async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+    async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
       manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer, market?: MarketPreset) {
       const offer = db.prepare(`
-        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
           manualFulfillment, adcomboApi, adcomboVariantId)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(marketCode, productSlug) DO UPDATE SET providerKey = excluded.providerKey,
-          externalId = excluded.externalId, price = excluded.price, active = excluded.active,
+          externalId = excluded.externalId, price = excluded.price, previousPrice = excluded.previousPrice, active = excluded.active,
           popular = excluded.popular, isNew = excluded.isNew, manualFulfillment = excluded.manualFulfillment,
           adcomboApi = excluded.adcomboApi, adcomboVariantId = excluded.adcomboVariantId
-      `).bind(id, marketCode, productSlug, providerKey, externalId, price, Number(active), Number(popular), Number(isNew),
+      `).bind(id, marketCode, productSlug, providerKey, externalId, price, previousPrice, Number(active), Number(popular), Number(isNew),
         Number(manualFulfillment), Number(adcomboApi), adcomboVariantId);
       if (!market) {
         await offer.run();

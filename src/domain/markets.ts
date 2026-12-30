@@ -49,3 +49,7 @@ export function formatPrice(amount: number, market: Pick<Market, "locale" | "cur
   const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
   return formatter.format(amount / 10 ** currencyFractionDigits(market.currency));
 }
+
+export function formatOfferPrices({ price, previousPrice }: { price: number; previousPrice?: number | null }, market: Pick<Market, "locale" | "currency">) {
+  return { price: formatPrice(price, market), previousPrice: previousPrice ? formatPrice(previousPrice, market) : undefined };
+}

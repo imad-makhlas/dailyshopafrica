@@ -35,7 +35,7 @@ const formGroups: Record<string, { label: string; names: string[] }[]> = {
     { label: "Livraison et disponibilité", names: ["delivery", "active"] },
   ],
   offers: [
-    { label: "Produit et marché", names: ["marketCode", "productSlug", "price", "active"] },
+    { label: "Produit et marché", names: ["marketCode", "productSlug", "price", "previousPrice", "active"] },
     { label: "Partenaire et transmission", names: ["providerKey", "externalId", "manualFulfillment", "adcomboApi", "adcomboVariantId"] },
     { label: "Mise en avant", names: ["popular", "isNew"] },
   ],

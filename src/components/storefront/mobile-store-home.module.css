@@ -84,41 +84,54 @@
 .helpPage details a { display: flex; align-items: center; min-height: 44px; gap: 5px; color: var(--green); font-weight: 620; }
 
 .filterSheet {
+  --sheet-gutter: clamp(16px, 4.8vw, 28px);
   position: fixed;
   inset: auto 0 0;
   margin: 0 auto;
   width: min(100%, 680px);
   max-width: none;
-  max-height: min(91dvh, 760px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  max-height: min(90dvh, 720px);
+  overflow: hidden;
   border: none;
   padding: 0;
   border-radius: 26px 26px 0 0;
   color: #151b18;
   background: white;
+  box-shadow: 0 -12px 42px rgb(19 35 25 / 15%);
 }
-.filterSheet::backdrop { background: rgb(17 17 17 / 38%); backdrop-filter: blur(4px); }
-.filterSheet form { padding: 19px clamp(19px, 4.4vw, 28px) max(14px, env(safe-area-inset-bottom)); }
-.sheetHeading button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; }
-.filterSheet fieldset, .filterSheet p { margin-top: 18px; min-width: 0; }
-.filterSheet legend { margin-bottom: 10px; font-weight: 650; }
+.filterSheet::backdrop { background: rgb(18 31 23 / 40%); backdrop-filter: blur(2px); }
+:global(body):has(.filterSheet[open]) { overflow: hidden; }
+.filterSheet form { display: flex; flex-direction: column; max-height: inherit; }
+.sheetHeading { flex: none; padding: 14px var(--sheet-gutter) 12px; border-bottom: 1px solid #ecf0eb; }
+.sheetHeading h2 { font-size: clamp(1.35rem, 5vw, 1.65rem); letter-spacing: -.04em; }
+.sheetHeading button {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border-radius: 50%; background: #f3f5f1; color: #384942;
+}
+.sheetHeading button:hover { background: #e9eee8; }
+.sheetOptions {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 18px;
+  padding: 16px var(--sheet-gutter) 20px;
+}
+.sheetOptions fieldset { min-width: 0; }
+.sheetOptions legend { margin-bottom: 9px; font-size: .88rem; font-weight: 650; }
+.sheetOptions p { color: #4d5c53; font-size: .85rem; line-height: 1.5; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips label {
   display: inline-flex;
   align-items: center;
   padding: 8px clamp(12px, 2.5vw, 16px);
   min-height: 44px;
-  border: 1px solid transparent;
+  border: 1px solid #e5ebe4;
   border-radius: 999px;
   font-size: .87rem;
   color: var(--ink);
-  background: var(--dropdown-hover);
+  background: #f6f7f4;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.chips label:has(:checked) { border-color: var(--dropdown-line); background: var(--dropdown-selected); font-weight: 600; }
-.chips label:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
+.chips label:has(:checked) { border-color: #afc3b5; background: #e8f1e9; color: #193d2d; font-weight: 600; }
+.filterSheet button:focus-visible, .chips label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 440px) {
   .chips:has(input[name="maxPrice"]) {
     display: grid;
@@ -126,8 +139,15 @@
   }
   .chips:has(input[name="maxPrice"]) label { justify-content: center; }
 }
-.filterSheet .primary { margin-top: 20px; background: var(--ink); }
-.reset { display: block; margin: 3px auto 0; min-height: 44px; color: var(--green); text-decoration: underline; text-underline-offset: 4px; font-weight: 600; font-size: .85rem; }
+.sheetActions {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); flex: none; gap: 10px;
+  padding: 12px var(--sheet-gutter) max(14px, env(safe-area-inset-bottom)); border-top: 1px solid #ecf0eb;
+}
+.sheetActions button { min-height: 48px; padding: 8px; border-radius: 10px; font-size: .87rem; line-height: 1.25; overflow-wrap: anywhere; }
+.sheetActions .primary { background: #174c3a; }
+.sheetActions .primary:hover { background: #113e2f; }
+.reset { border: 1px solid #dce5dc; background: #f6f8f5; color: #253c30; font-weight: 600; }
+.reset:hover { background: #edf2ec; }
 
 @media (max-width: 720px) {
   .desktopHome, .desktopControls { display: none; }

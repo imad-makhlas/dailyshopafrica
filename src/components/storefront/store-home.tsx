@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, Truck } from "lucide-react";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category, Listing, Media } from "@/domain/catalog";
-import { formatPrice, marketNameInLanguage, type Market } from "@/domain/markets";
+import { formatOfferPrices, marketNameInLanguage, type Market } from "@/domain/markets";
 import { ProductCard } from "./cards";
 import { StoreHero } from "./store-hero";
 import { CampaignSpotlight } from "./campaign-spotlight";
@@ -27,7 +27,7 @@ export async function StoreHome({ market, supportMarket, categories, arrivals, s
   const featured = campaigns.map(({ listing, market, campaignSlug, media }) => ({
     name: listing.product.name,
     country: marketNameInLanguage(market, language),
-    price: formatPrice(listing.price, market),
+    ...formatOfferPrices(listing, market),
     image: media.find(({ kind }) => kind === "IMAGE")?.src
       ?? listing.product.media.find(({ kind }) => kind === "IMAGE")?.src,
     href: `/${market.code}/landing/${campaignSlug}`,
@@ -35,7 +35,7 @@ export async function StoreHome({ market, supportMarket, categories, arrivals, s
   return <div className="container-shell home">
     <div className="home-masthead" data-spotlight={featured.length > 0}>
       <StoreHero href={products} />
-      {featured.length > 0 && <CampaignSpotlight products={featured} copy={t.spotlight} missingImage={t.catalog.imageComing} />}
+      {featured.length > 0 && <CampaignSpotlight products={featured} copy={t.spotlight} pricing={t.pricing} missingImage={t.catalog.imageComing} />}
     </div>
     <CategoryStrip categories={categories} label={sections.categories} product={t.catalog.product} base={products} desktop />
     <section className="home-daily" aria-labelledby="daily-selection">

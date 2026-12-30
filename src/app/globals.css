@@ -211,6 +211,8 @@ button:disabled { cursor: wait; opacity: .65; }
 .product-category { font-size: 11px; color: var(--muted); }
 .product-card-market { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .product-price { font-weight: 650; font-size: 14px; }
+.offer-prices { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: .55em; font-variant-numeric: tabular-nums; }
+.offer-prices s { font-size: .78em; font-weight: 500; }
 .service-bar { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 58px; padding: 22px 16px; border-block: 1px solid var(--line); }
 .service-bar a { display: flex; align-items: center; justify-content: center; gap: 13px; padding: 6px 10px; }
 .service-bar a:not(:first-child) { border-left: 1px solid var(--line); }
@@ -362,11 +364,16 @@ select:is([multiple], [size]:not([size="1"])) option:checked { background: var(-
     border-radius: 13px;
     background: #f0f3ed;
   }
-  .site-header .header-search:focus-within { border-color: #5c806f; }
+  .site-header .header-search:focus-within { border-color: transparent; }
+  .site-header .header-search:has(input[type="search"]:focus) { border-color: #a7b8ab; }
   .site-header .header-search input { font-size: 16px; }
   .site-header .header-search input::placeholder { font-size: .81rem; }
   .site-header .header-search button { width: 44px; height: 44px; flex: none; }
-  .site-header .header-search .home-search-filters { display: grid; position: relative; color: var(--green); }
+  .site-header .header-search .home-search-filters {
+    display: grid; position: relative; color: var(--green); border-radius: 0 12px 12px 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .site-header .home-search-filters:focus-visible { outline: 2px solid var(--ink); outline-offset: -5px; }
   .home-search-filters[data-active="true"]::after { content: ""; position: absolute; top: 7px; right: 6px; width: 7px; height: 7px; background: var(--green); border-radius: 50%; }
   .home-search-filters::before { position: absolute; inset: 12px auto 12px 0; border-left: 1px solid #d8e1d8; content: ""; }
   .site-header .header-nav-wrap { display: none; }

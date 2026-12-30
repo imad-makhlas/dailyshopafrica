@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import type { Category, Listing } from "@/domain/catalog";
-import { formatPrice, marketNameInLanguage, type Market } from "@/domain/markets";
+import { formatOfferPrices, marketNameInLanguage, type Market } from "@/domain/markets";
 import { ProductTile } from "./product-tile";
 
 const cardSizes = "(max-width: 640px) 46vw, (max-width: 1440px) 23vw, 310px";
@@ -20,12 +20,12 @@ export function CategoryCard({ category, market }: { category: Category; market?
 export async function ProductCard({ listing, market, showMarket = false, action }: {
   listing: Listing; market: Market; showMarket?: boolean; action?: ReactNode;
 }) {
-  const [{ catalog }, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
-  const { product, category, price } = listing;
+  const [{ catalog, pricing }, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
+  const { product, category } = listing;
   const image = product.media.find(({ kind }) => kind === "IMAGE");
-  return <ProductTile action={action} item={{
+  return <ProductTile action={action} pricing={pricing} item={{
     href: `/${market.code}/products/${product.slug}`, name: product.name, image: image?.src ?? null,
-    price: formatPrice(price, market), category: category.name, missing: catalog.imageComing,
+    ...formatOfferPrices(listing, market), category: category.name, missing: catalog.imageComing,
     badge: listing.isNew ? catalog.new : undefined,
     country: showMarket ? { code: market.code, name: marketNameInLanguage(market, language) } : undefined,
   }} />;

@@ -139,7 +139,7 @@ test("a first offer can create its country directly from the offer editor", asyn
     await page.getByRole("combobox", { name: "Produit", exact: true }).selectOption("gourde-isotherme");
     await page.getByRole("combobox", { name: "Partenaire", exact: true }).selectOption("ADCOMBO");
     await page.getByLabel("Identifiant externe", { exact: true }).fill("12345");
-    await page.getByLabel("Prix en unité minimale").fill("1000");
+    await page.getByLabel("Prix actuel en unité minimale").fill("1000");
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
 
@@ -285,6 +285,64 @@ test("an open checkout cannot place an order after its integration is disabled",
   }
 });
 
+test("previous prices are optional and mobile checkout uses the current price", async ({ page }) => {
+  const offer = "marketCode = 'ci' AND productSlug = 'casque-studio'";
+  const [{ results: [original] }] = executeLocalD1(`SELECT price, previousPrice, manualFulfillment FROM offers WHERE ${offer}`);
+  expect(original).toBeDefined();
+  const price = Number(original.price);
+  const previousPrice = price + 5000;
+  const display = (value: number) => `${new Intl.NumberFormat("fr-CI").format(value)} FCFA`;
+
+  try {
+    await page.goto("/admin?section=offers");
+    await page.getByLabel("Identifiant").fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto("/admin?section=offers");
+    await page.getByRole("link", { name: "Casque sans fil Studio · CI" }).click();
+    await expect(page).toHaveURL(/section=offers&id=/);
+    const editUrl = page.url();
+    const previous = page.getByLabel("Ancien prix en unité minimale (facultatif)", { exact: true });
+    const save = page.getByRole("button", { name: "Enregistrer" });
+    await previous.fill(String(price));
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText("L’ancien prix doit être supérieur au prix actuel.");
+
+    await previous.fill(String(previousPrice));
+    await page.getByLabel("Accepter les commandes à saisir manuellement dans CODinAfrica").check();
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+
+    await page.goto("/ci/products?q=casque+studio");
+    await expect(page.locator(".product-price s")).toContainText(display(previousPrice));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/ci/landing/casque-studio");
+    await expect(page.locator(".detail-price s")).toContainText(display(previousPrice));
+    await expect(page.locator(".detail-price s")).toHaveCSS("text-decoration-line", "line-through");
+    const jsonLd = page.locator('script[type="application/ld+json"]');
+    expect(JSON.parse((await jsonLd.textContent()) ?? "").offers.price).toBe(price);
+    await page.getByRole("link", { name: "Commander", exact: true }).click();
+    await expect(page).toHaveURL(/#commande$/);
+    const order = page.locator("#commande");
+    await expect(order).toBeFocused();
+    await expect(order).toHaveCSS("outline-style", "none");
+    await expect(order.locator("output")).toHaveText(display(price));
+
+    await page.goto(editUrl);
+    await expect(previous).toHaveValue(String(previousPrice));
+    await previous.fill("");
+    await save.click();
+    await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+    await page.goto("/ci/landing/casque-studio");
+    await expect(page.locator(".detail-price")).toHaveText(display(price));
+    await expect(page.locator(".detail-price s")).toHaveCount(0);
+  } finally {
+    const previous = original.previousPrice === null ? "NULL" : Number(original.previousPrice);
+    executeLocalD1(`UPDATE offers SET previousPrice = ${previous}, manualFulfillment = ${Number(original.manualFulfillment)} WHERE ${offer}`);
+  }
+});
+
 test("D1 powers catalog search, authorized edits and campaign publishing", async ({ page, baseURL }) => {
   const anonymousAdmin = await fetch(new URL("/admin", baseURL));
   expect(anonymousAdmin.status).toBe(200);
@@ -305,7 +363,7 @@ test("D1 powers catalog search, authorized edits and campaign publishing", async
   const offerHref = await page.getByRole("link", { name: "Casque sans fil Studio · CI" }).getAttribute("href");
   if (!offerHref) throw new Error("Missing demo offer.");
   await page.goto(offerHref);
-  const price = page.getByLabel("Prix en unité minimale");
+  const price = page.getByLabel("Prix actuel en unité minimale");
   const original = await price.inputValue();
   const updated = original === "25000" ? "25100" : "25000";
   await price.fill(updated);
@@ -335,7 +393,7 @@ test("D1 powers catalog search, authorized edits and campaign publishing", async
   await page.locator('select[name="productSlug"]').selectOption(slug);
   await page.locator('select[name="providerKey"]').selectOption("CODINAFRICA");
   await page.getByLabel("Identifiant externe").fill(slug);
-  await page.getByLabel("Prix en unité minimale").fill("10000");
+  await page.getByLabel("Prix actuel en unité minimale").fill("10000");
   await page.getByLabel("Offre disponible").check();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");

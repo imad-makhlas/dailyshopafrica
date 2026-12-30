@@ -61,8 +61,8 @@ export const getListing = cache(async (code: string, slug: string) => {
 
 export async function getCatalogCards(filters: CatalogFilters, code?: string) {
   if (usesD1()) return readCatalogCards(filters, code);
-  return filterListings(localListings(code ?? demoMarket.code), filters).map(({ product, price, isNew, category }) => ({
-    slug: product.slug, name: product.name, categoryName: category.name, price, isNew: Number(isNew),
+  return filterListings(localListings(code ?? demoMarket.code), filters).map(({ product, price, previousPrice, isNew, category }) => ({
+    slug: product.slug, name: product.name, categoryName: category.name, price, previousPrice: previousPrice ?? null, isNew: Number(isNew),
     image: product.media.find(({ kind }) => kind === "IMAGE")?.src ?? null,
     code: demoMarket.code, marketName: demoMarket.name, locale: demoMarket.locale, currency: demoMarket.currency,
   }));

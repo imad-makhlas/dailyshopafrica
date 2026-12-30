@@ -5,12 +5,14 @@ import Link from "next/link";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { StorefrontCopy } from "@/domain/storefront-copy";
+import { OfferPrice, type DisplayPrices } from "./offer-price";
 
-type SpotlightProduct = { name: string; country: string; price: string; image?: string; href: string };
+type SpotlightProduct = DisplayPrices & { name: string; country: string; image?: string; href: string };
 
-export function CampaignSpotlight({ products, copy, missingImage }: {
+export function CampaignSpotlight({ products, copy, pricing, missingImage }: {
   products: SpotlightProduct[];
   copy: StorefrontCopy["spotlight"];
+  pricing: StorefrontCopy["pricing"];
   missingImage: string;
 }) {
   const [index, setIndex] = useState(0);
@@ -38,7 +40,7 @@ export function CampaignSpotlight({ products, copy, missingImage }: {
       <div className="spotlight-details">
         <span>{product.country}</span>
         <h3>{product.name}</h3>
-        <p>{product.price}</p>
+        <p><OfferPrice price={product.price} previousPrice={product.previousPrice} labels={pricing} /></p>
       </div>
       <Link className="button spotlight-link" href={product.href}>{copy.discover}</Link>
     </div>

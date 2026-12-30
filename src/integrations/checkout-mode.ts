@@ -1,13 +1,14 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
 import { localDemoEnabled, usesD1 } from "@/data/d1";
 import type { Listing } from "@/domain/catalog";
 import { isManualCodinafrica, parseAdcomboOfferId, type CheckoutMode } from "@/domain/order";
 
-function adcomboEnvironment() {
+function checkoutEnvironment() {
   try {
     return getCloudflareContext().env as CloudflareEnv & {
-      ADCOMBO_API_KEY?: string; ADCOMBO_LIVE_ENABLED?: string;
+      ADCOMBO_API_KEY?: string; ADCOMBO_LIVE_ENABLED?: string; LOCAL_CHECKOUT_PREVIEW?: string;
     };
   } catch {
     return undefined;
@@ -15,13 +16,20 @@ function adcomboEnvironment() {
 }
 
 export function adcomboApiKey() {
-  return adcomboEnvironment()?.ADCOMBO_API_KEY?.trim() || undefined;
+  return checkoutEnvironment()?.ADCOMBO_API_KEY?.trim() || undefined;
 }
 
-export function checkoutMode(offer: Listing["offer"]): CheckoutMode | undefined {
-  if (localDemoEnabled()) return "simulation";
+export async function checkoutPreviewEnabled() {
+  if (localDemoEnabled()) return true;
+  if (checkoutEnvironment()?.LOCAL_CHECKOUT_PREVIEW !== "1") return false;
+  const host = (await headers()).get("host") ?? "";
+  return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+}
+
+export async function checkoutMode(offer: Listing["offer"]): Promise<CheckoutMode | undefined> {
+  if (await checkoutPreviewEnabled()) return "simulation";
   if (!usesD1()) return;
   if (isManualCodinafrica(offer)) return "codinafrica";
   if (offer.provider === "ADCOMBO" && offer.adcomboApi && parseAdcomboOfferId(offer.externalId)
-    && adcomboEnvironment()?.ADCOMBO_LIVE_ENABLED === "1" && adcomboApiKey()) return "adcombo";
+    && checkoutEnvironment()?.ADCOMBO_LIVE_ENABLED === "1" && adcomboApiKey()) return "adcombo";
 }

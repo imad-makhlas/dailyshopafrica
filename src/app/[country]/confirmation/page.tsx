@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { buttonClass } from "@/components/ui/button";
-import { localDemoEnabled, usesD1 } from "@/data/d1";
+import { usesD1 } from "@/data/d1";
 import { readOrderInMarket } from "@/data/d1-orders";
 import { getStorefrontCopy } from "@/data/storefront-language";
+import { checkoutPreviewEnabled } from "@/integrations/checkout-mode";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getStorefrontCopy()).product.orderHeading, robots: { index: false, follow: false } };
@@ -15,9 +16,8 @@ export default async function Confirmation({ params, searchParams }: PageProps<"
   const [{ country }, query] = await Promise.all([params, searchParams]);
   const reference = z.uuid().safeParse(query.ref);
   if (!reference.success) notFound();
-  const localDemo = localDemoEnabled();
   const saved = usesD1() ? await readOrderInMarket(reference.data, country) : undefined;
-  if (!saved && !localDemo) notFound();
+  if (!saved && !(await checkoutPreviewEnabled())) notFound();
   const { order } = await getStorefrontCopy();
   const confirmation = saved ? {
     AWAITING_MANUAL_SUBMISSION: { title: order.received, detail: order.awaitingTransfer },

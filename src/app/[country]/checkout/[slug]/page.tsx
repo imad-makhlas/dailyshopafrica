@@ -18,7 +18,7 @@ export default async function Checkout({ params, searchParams }: PageProps<"/[co
   const { country, slug } = await params;
   const [market, listing, query, t] = await Promise.all([requireMarket(country), getListing(country, slug), searchParams, getStorefrontCopy()]);
   if (!listing) notFound();
-  const mode = checkoutMode(listing.offer);
+  const mode = await checkoutMode(listing.offer);
   return <div className="container-shell content-page">
     <Breadcrumb links={[{ href: marketHomePath(country), label: t.home }, { href: `/${country}/products/${slug}`, label: listing.product.name }]} current={t.product.orderHeading} />
     <h1>{t.product.orderHeading}</h1>

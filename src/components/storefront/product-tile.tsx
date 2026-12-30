@@ -1,15 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { StorefrontCopy } from "@/domain/storefront-copy";
 import { MarketFlag } from "./market-flag";
+import { OfferPrice, type DisplayPrices } from "./offer-price";
 
-export type ProductTileData = {
-  href: string; name: string; image: string | null; category: string; price: string;
+export type ProductTileData = DisplayPrices & {
+  href: string; name: string; image: string | null; category: string;
   country?: { name: string; code: string };
   badge?: string; missing: string;
 };
 
-export function ProductTile({ item, action }: { item: ProductTileData; action?: ReactNode }) {
+export function ProductTile({ item, action, pricing }: { item: ProductTileData; action?: ReactNode; pricing: StorefrontCopy["pricing"] }) {
   return <article className="product-card">
     <Link href={item.href}>
       <div className="product-image">
@@ -18,7 +20,7 @@ export function ProductTile({ item, action }: { item: ProductTileData; action?: 
       </div>
       <div className="product-caption">
         <p className="product-category">{item.category}{item.country && <span className="product-card-market">· <MarketFlag code={item.country.code} /> {item.country.name}</span>}</p>
-        <h3>{item.name}</h3><p className="product-price">{item.price}</p>
+        <h3>{item.name}</h3><p className="product-price"><OfferPrice price={item.price} previousPrice={item.previousPrice} labels={pricing} /></p>
       </div>
     </Link>
     {action}

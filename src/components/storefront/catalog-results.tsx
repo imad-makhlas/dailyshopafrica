@@ -14,9 +14,10 @@ function onResize(listener: () => void) {
   return () => media.removeEventListener("change", listener);
 }
 
-export function CatalogResults({ items, savedOnly, featured, filtered, offset, limit, reset, copy, labels, multi }: {
+export function CatalogResults({ items, savedOnly, featured, filtered, offset, limit, reset, copy, labels, pricing, multi }: {
   items: ProductTileData[]; savedOnly: boolean; featured: boolean; filtered: boolean;
   offset: number; limit: number; reset: string; copy: StorefrontCopy["mobileHome"]; labels: StorefrontCopy["catalog"]; multi: boolean;
+  pricing: StorefrontCopy["pricing"];
 }) {
   const favorites = useFavorites();
   const mobile = useSyncExternalStore(onResize, () => window.matchMedia("(max-width: 720px)").matches, () => false);
@@ -34,7 +35,7 @@ export function CatalogResults({ items, savedOnly, featured, filtered, offset, l
       <span aria-live="polite">{count} {count === 1 ? copy.item : copy.items}</span>
     </div>
     {count > 0 ? <div className={`card-grid ${styles.products} ${styles.catalogCards}`} data-multi={multi}>
-      {visible.map(item => <ProductTile key={item.href} item={item}
+      {visible.map(item => <ProductTile key={item.href} item={item} pricing={pricing}
         action={(mobile || savedOnly) && <FavoriteToggle selected={saved(item)} href={item.href} name={item.name} copy={copy} />} />)}
     </div> : emptyFavorites ? <div className={styles.noFavorites}>
       <Heart size={36} strokeWidth={1.65} aria-hidden />
