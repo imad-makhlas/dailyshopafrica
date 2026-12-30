@@ -119,8 +119,9 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         if (!(await db.offerReferencesExist(marketCode, productSlug, providerKey, Boolean(newMarket)))) {
           return { message: "Le pays, le produit ou le partenaire est introuvable." };
         }
-        await db.saveOffer({ ...data.data, previousPrice: previousPrice ?? null, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
+        const saved = await db.saveOffer({ ...data.data, previousPrice: previousPrice ?? null, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
           id: randomUUID() }, newMarket);
+        if (!saved) return { message: "La mise à jour D1 est nécessaire pour enregistrer un ancien prix." };
         break;
       }
       case "campaigns": {

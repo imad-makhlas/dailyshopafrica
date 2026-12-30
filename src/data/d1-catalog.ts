@@ -11,7 +11,7 @@ const availableOffers = `
   JOIN categories c ON c.slug = p.categorySlug
 `;
 const listingFields = `
-  o.id, o.price, o.previousPrice, o.popular, o.isNew, o.providerKey, o.externalId, o.manualFulfillment, o.adcomboApi, o.adcomboVariantId,
+  o.*,
   p.slug, p.name, p.description, p.features, p.media,
   c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage
 `;
@@ -22,7 +22,7 @@ const allSearchTermsMatch = `NOT EXISTS (
 )`;
 
 type ListingRow = {
-  id: string; price: number; previousPrice: number | null; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
+  id: string; price: number; previousPrice?: number | null; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
   manualFulfillment: number;
   adcomboApi: number; adcomboVariantId: string | null;
   slug: string; name: string; description: string; features: string; media: string;
@@ -130,14 +130,16 @@ export async function readCatalogCards(filters: CatalogFilters, code?: string) {
     "price-desc": "m.currency, o.price DESC",
   };
   const { results } = await getD1().prepare(`
-    SELECT o.price, o.previousPrice, o.isNew, p.slug, p.name, c.name AS categoryName,
+    SELECT o.*, p.slug, p.name, c.name AS categoryName,
       m.code, m.name AS marketName, m.locale, m.currency,
       (SELECT json_extract(value, '$.src') FROM json_each(p.media)
        WHERE json_extract(value, '$.kind') = 'IMAGE' ORDER BY key LIMIT 1) AS image
     ${availableOffers} WHERE ${conditions.join(" AND ")}
     ORDER BY ${order[filters.sort]}, o.marketCode, ${position}
   `).bind(...params).all<Pick<InternationalRow, "price" | "previousPrice" | "isNew" | "slug" | "name" | "categoryName" | "code" | "marketName" | "locale" | "currency"> & { image: string | null }>();
-  return results;
+  return results.map(({ price, previousPrice, isNew, slug, name, categoryName, code, marketName, locale, currency, image }) => ({
+    price, previousPrice: previousPrice ?? null, isNew, slug, name, categoryName, code, marketName, locale, currency, image,
+  }));
 }
 
 export async function readProductSuggestions(code: string, productSlug: string, categorySlug: string) {

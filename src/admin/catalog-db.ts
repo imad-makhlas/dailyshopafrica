@@ -45,14 +45,12 @@ export function adminCatalog() {
     },
     async listOffers() {
       const { results } = await db.prepare(`
-        SELECT id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
-          manualFulfillment, adcomboApi, adcomboVariantId
-        FROM offers ORDER BY marketCode, productSlug
+        SELECT * FROM offers ORDER BY marketCode, productSlug
       `).all<Omit<AdminOffer, "active" | "popular" | "isNew" | "manualFulfillment" | "adcomboApi"> & {
         active: number; popular: number; isNew: number; manualFulfillment: number; adcomboApi: number;
       }>();
       return results.map((row) => ({
-        ...row, active: Boolean(row.active), popular: Boolean(row.popular), isNew: Boolean(row.isNew),
+        ...row, previousPrice: row.previousPrice ?? null, active: Boolean(row.active), popular: Boolean(row.popular), isNew: Boolean(row.isNew),
         manualFulfillment: Boolean(row.manualFulfillment), adcomboApi: Boolean(row.adcomboApi),
       }));
     },
@@ -102,19 +100,23 @@ export function adminCatalog() {
     },
     async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
       manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer, market?: MarketPreset) {
+      const { results: columns } = await db.prepare("PRAGMA table_info(offers)").all<{ name: string }>();
+      const hasPreviousPrice = columns.some(({ name }) => name === "previousPrice");
+      if (!hasPreviousPrice && previousPrice !== null) return false;
       const offer = db.prepare(`
-        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
+        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, ${hasPreviousPrice ? "previousPrice," : ""} active, popular, isNew,
           manualFulfillment, adcomboApi, adcomboVariantId)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ${hasPreviousPrice ? "?," : ""} ?, ?, ?, ?, ?, ?)
         ON CONFLICT(marketCode, productSlug) DO UPDATE SET providerKey = excluded.providerKey,
-          externalId = excluded.externalId, price = excluded.price, previousPrice = excluded.previousPrice, active = excluded.active,
+          externalId = excluded.externalId, price = excluded.price, active = excluded.active,
+          ${hasPreviousPrice ? "previousPrice = excluded.previousPrice," : ""}
           popular = excluded.popular, isNew = excluded.isNew, manualFulfillment = excluded.manualFulfillment,
           adcomboApi = excluded.adcomboApi, adcomboVariantId = excluded.adcomboVariantId
-      `).bind(id, marketCode, productSlug, providerKey, externalId, price, previousPrice, Number(active), Number(popular), Number(isNew),
+      `).bind(id, marketCode, productSlug, providerKey, externalId, price, ...(hasPreviousPrice ? [previousPrice] : []), Number(active), Number(popular), Number(isNew),
         Number(manualFulfillment), Number(adcomboApi), adcomboVariantId);
       if (!market) {
         await offer.run();
-        return;
+        return true;
       }
 
       await db.batch([
@@ -124,6 +126,7 @@ export function adminCatalog() {
         `).bind(market.code, market.name, market.locale, market.currency),
         offer,
       ]);
+      return true;
     },
     async saveCampaign(id: string, offerId: string, slug: string, config: Campaign, published: boolean, editing: boolean) {
       const result = editing
