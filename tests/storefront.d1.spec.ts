@@ -11,6 +11,76 @@ function executeLocalD1(statement: string) {
   ], { encoding: "utf8", timeout: 20000 }));
 }
 
+test("the country selector prefills Colombia and saves it as an inactive market", async ({ page }) => {
+  const markets = "/admin?section=markets";
+  const [before] = executeLocalD1("SELECT code FROM markets WHERE code = 'co'");
+  expect(before.results).toEqual([]);
+
+  try {
+    await page.goto(markets);
+    await page.getByLabel("Identifiant").fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto(markets);
+
+    const country = page.getByLabel("Pays ou territoire");
+    await expect(country.locator("option[value='ci']")).toHaveCount(0);
+    await country.selectOption("co");
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue("Colombie");
+    await expect(page.getByLabel("Paramètre régional")).toHaveValue("es-CO");
+    await expect(page.getByLabel("Devise ISO")).toHaveValue("COP");
+    await expect(page.getByLabel("Pays actif")).not.toBeChecked();
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page).toHaveURL(/section=markets&id=co$/);
+    await expect(page.getByLabel("Code pays")).toHaveValue("co");
+    expect((await page.request.get("/co/products")).status()).toBe(404);
+
+    await page.getByLabel("Conditions de livraison").fill("Délais et zones selon l’offre.");
+    await page.getByLabel("Pays actif").check();
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+    expect((await page.request.get("/co/products")).status()).toBe(200);
+  } finally {
+    executeLocalD1("DELETE FROM markets WHERE code = 'co'");
+  }
+});
+
+test("a first offer can create its country directly from the offer editor", async ({ page }) => {
+  const [before] = executeLocalD1("SELECT code FROM markets WHERE code = 'co'");
+  expect(before.results).toEqual([]);
+
+  try {
+    await page.goto("/admin?section=offers");
+    await page.getByLabel("Identifiant").fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto("/admin?section=offers");
+
+    await page.getByRole("combobox", { name: "Pays", exact: true }).selectOption({ label: "Colombie (CO)" });
+    await page.getByRole("combobox", { name: "Produit", exact: true }).selectOption("gourde-isotherme");
+    await page.getByRole("combobox", { name: "Partenaire", exact: true }).selectOption("ADCOMBO");
+    await page.getByLabel("Identifiant externe", { exact: true }).fill("12345");
+    await page.getByLabel("Prix en unité minimale").fill("1000");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+
+    const [{ results }] = executeLocalD1(`
+      SELECT m.code, m.name, m.locale, m.currency, m.active AS marketActive, o.providerKey, o.externalId, o.adcomboApi
+      FROM markets m JOIN offers o ON o.marketCode = m.code
+      WHERE m.code = 'co' AND o.productSlug = 'gourde-isotherme'
+    `);
+    expect(results).toEqual([{
+      code: "co", name: "Colombie", locale: "es-CO", currency: "COP", marketActive: 0,
+      providerKey: "ADCOMBO", externalId: "12345", adcomboApi: 0,
+    }]);
+    expect((await page.request.get("/co/products")).status()).toBe(404);
+  } finally {
+    executeLocalD1("DELETE FROM offers WHERE marketCode = 'co' AND productSlug = 'gourde-isotherme'; DELETE FROM markets WHERE code = 'co'");
+  }
+});
+
 test("manual CODinAfrica orders remain private, exportable and removable from the queue", async ({ page, baseURL }) => {
   const exportPath = "/admin/orders/export?country=ci";
   expect((await page.request.get(exportPath)).status()).toBe(404);

@@ -205,7 +205,8 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
           </section>
           <section className="admin-panel admin-editor">
             <div className="admin-panel-heading"><h3>{selected?.label ?? newRecordTitles[section as AdminSection]}</h3></div>
-            <AdminForm key={`${section}:${id}`} section={section} recordId={selected?.value} fields={editor.fields} />
+            <AdminForm key={`${section}:${id}`} section={section} recordId={selected?.value} fields={editor.fields}
+              countryOptions={editor.countryOptions} />
           </section>
         </div>}
       </div>

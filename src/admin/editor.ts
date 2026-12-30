@@ -3,6 +3,7 @@ import type { AdminField } from "@/admin/form";
 import { campaignSchema, providerKeys } from "@/domain/catalog";
 import { themeKeys } from "@/domain/product-theme";
 import { adminCatalog } from "@/admin/catalog-db";
+import { listMarketPresets, type MarketPreset } from "@/admin/market-presets";
 
 export const adminSections = {
   products: "Produits", categories: "Catégories", markets: "Pays", offers: "Offres & tarifs",
@@ -14,6 +15,7 @@ type RecordLink = { value: string; label: string };
 type Editor = {
   records: RecordLink[];
   fields: AdminField[];
+  countryOptions?: MarketPreset[];
   missingDependency?: { title: string; message: string; section: AdminSection; action: string };
 };
 const option = (value: string, label: string = value) => ({ value, label });
@@ -63,14 +65,20 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
     case "markets": {
       const records = await db.listMarkets();
       const row = records.find(({ code }) => code === id);
-      return { records: records.map(({ code, name }) => option(code, name)), fields: [
-        { name: "code", label: "Code pays (ex. ci)", value: row?.code, locked: Boolean(row) },
-        { name: "name", label: "Nom", value: row?.name },
-        { name: "locale", label: "Paramètre régional (ex. fr-CI)", value: row?.locale },
-        { name: "currency", label: "Devise ISO (ex. XOF)", value: row?.currency },
-        { name: "delivery", label: "Conditions de livraison", type: "textarea", value: row?.delivery },
-        { name: "active", label: "Pays actif", type: "checkbox", value: row?.active },
-      ] };
+      const configured = new Set(records.map(({ code }) => code));
+      return {
+        records: records.map(({ code, name }) => option(code, name)),
+        countryOptions: row ? undefined : listMarketPresets().filter(({ code }) => !configured.has(code)),
+        fields: [
+          { name: "code", label: "Code pays", value: row?.code, locked: Boolean(row) },
+          { name: "name", label: "Nom", value: row?.name },
+          { name: "locale", label: "Paramètre régional (ex. fr-CI)", value: row?.locale },
+          { name: "currency", label: "Devise ISO (ex. XOF)", value: row?.currency },
+          { name: "delivery", label: "Conditions de livraison", type: "textarea", value: row?.delivery,
+            optional: true, placeholder: "À renseigner pour activer le pays" },
+          { name: "active", label: "Pays actif", type: "checkbox", value: row?.active },
+        ],
+      };
     }
     case "providers": {
       const records = await db.listProviders();
@@ -90,17 +98,24 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       ]);
       const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
+      const configured = new Set(markets.map(({ code }) => code));
+      const marketOptions = row
+        ? markets.filter(({ code }) => code === row.marketCode).map(({ code, name }) => option(code, name))
+        : [
+          option("", "Choisir un pays"),
+          ...markets.map(({ code, name }) => option(code, name)),
+          ...listMarketPresets().filter(({ code, currency }) => !configured.has(code) && currency)
+            .map(({ code, name }) => option(code, `${name} (${code.toUpperCase()})`)),
+        ];
       return {
         records: records.map((entry) => option(entry.id, `${productNames.get(entry.productSlug) ?? entry.productSlug} · ${entry.marketCode.toUpperCase()}`)),
-        missingDependency: !markets.length
-          ? { title: "Ajoutez un pays", message: "Une offre doit préciser le pays où elle sera disponible.", section: "markets", action: "Ajouter un pays" }
-          : !products.length
-            ? { title: "Ajoutez un produit", message: "Créez une fiche produit avant de lui attribuer un tarif.", section: "products", action: "Ajouter un produit" }
-            : !providers.length
-              ? { title: "Ajoutez un partenaire", message: "Associez un partenaire à votre offre.", section: "providers", action: "Ajouter un partenaire" }
-              : undefined,
+        missingDependency: !products.length
+          ? { title: "Ajoutez un produit", message: "Créez une fiche produit avant de lui attribuer un tarif.", section: "products", action: "Ajouter un produit" }
+          : !providers.length
+            ? { title: "Ajoutez un partenaire", message: "Associez un partenaire à votre offre.", section: "providers", action: "Ajouter un partenaire" }
+            : undefined,
         fields: [
-          { name: "marketCode", label: "Pays", value: row?.marketCode, options: markets.filter(({ code }) => !row || code === row.marketCode).map(({ code, name }) => option(code, name)) },
+          { name: "marketCode", label: "Pays", value: row?.marketCode ?? "", options: marketOptions },
           { name: "productSlug", label: "Produit", value: row?.productSlug, options: products.filter(({ slug }) => !row || slug === row.productSlug).map(({ slug, name }) => option(slug, name)) },
           { name: "providerKey", label: "Partenaire", value: row?.providerKey, options: providers.map(({ key, label }) => option(key, label)) },
           { name: "externalId", label: "Identifiant externe", value: row?.externalId, optional: true,

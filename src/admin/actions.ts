@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { hasAdminSession } from "@/admin/access";
 import { adminCatalog } from "@/admin/catalog-db";
+import { getMarketPreset } from "@/admin/market-presets";
 import { usesD1 } from "@/data/d1";
 import { saveCatalogMedia } from "@/data/product-photos";
 import { campaignSchema, colorSchema, isCampaignVideo, providerKeys, type Media } from "@/domain/catalog";
@@ -20,8 +22,9 @@ const optionalColor = z.preprocess((value) => value === "" ? undefined : value, 
 const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const fields = z.discriminatedUnion("section", [
   z.object({ section: z.literal("categories"), slug, name: short, image: z.string().trim().max(120) }),
-  z.object({ section: z.literal("markets"), code: marketCode, name: short, locale: z.string().regex(/^[a-z]{2}-[A-Z]{2}$/),
-    currency: z.string().regex(/^[A-Z]{3}$/), delivery: z.string().trim().min(1).max(1000), active: checked }),
+  z.object({ section: z.literal("markets"), recordId: marketCode.optional(), code: marketCode, name: short,
+    locale: z.string().regex(/^[a-z]{2,3}-[A-Z]{2}$/),
+    currency: z.string().regex(/^[A-Z]{3}$/), delivery: z.string().trim().max(1000), active: checked }),
   z.object({ section: z.literal("providers"), key: z.enum(providerKeys), label: short, enabled: checked }),
   z.object({ section: z.literal("products"), slug, name: short, description: z.string().trim().min(1).max(1500), categorySlug: slug,
     features: z.string().max(1200), media: z.string().max(1000), published: checked,
@@ -62,11 +65,15 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "markets": {
-        const { code, name, locale, currency, delivery, active } = data.data;
-        const values = { name, locale, currency, delivery, active };
-        if (!Intl.NumberFormat.supportedLocalesOf(values.locale).length) return { message: "Langue non prise en charge." };
-        if (!Intl.supportedValuesOf("currency").includes(values.currency)) return { message: "Code de devise inconnu." };
-        await db.saveMarket({ code, ...values });
+        const market = data.data;
+        const { recordId } = market;
+        if (recordId ? recordId !== market.code : !getMarketPreset(market.code)) return { message: "Choisissez un code pays valide." };
+        if (!Intl.NumberFormat.supportedLocalesOf(market.locale).length) return { message: "Langue non prise en charge." };
+        if (!Intl.supportedValuesOf("currency").includes(market.currency)) return { message: "Code de devise inconnu." };
+        if (market.active && !market.delivery) return { message: "Renseignez les conditions de livraison avant d’activer ce pays." };
+        if (!(await db.saveMarket(market, Boolean(recordId)))) {
+          return { message: recordId ? "Ce pays est introuvable." : "Ce pays est déjà configuré. Ouvrez sa fiche pour le modifier." };
+        }
         break;
       }
       case "providers": {
@@ -101,11 +108,13 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         if (adcomboApi && (providerKey !== "ADCOMBO" || !parseAdcomboOfferId(data.data.externalId))) {
           return { message: "Pour activer l’API, sélectionnez AdCombo et indiquez l’identifiant numérique de l’offre." };
         }
-        if (!(await db.offerReferencesExist(marketCode, productSlug, providerKey))) {
+        const preset = getMarketPreset(marketCode);
+        const newMarket = preset?.currency ? preset : undefined;
+        if (!(await db.offerReferencesExist(marketCode, productSlug, providerKey, Boolean(newMarket)))) {
           return { message: "Le pays, le produit ou le partenaire est introuvable." };
         }
         await db.saveOffer({ ...data.data, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
-          id: randomUUID() });
+          id: randomUUID() }, newMarket);
         break;
       }
       case "campaigns": {
@@ -146,5 +155,6 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   revalidatePath("/[country]", "layout");
   revalidatePath("/[country]/products/[slug]", "page");
   revalidatePath("/[country]/landing/[slug]", "page");
+  if (data.data.section === "markets" && !data.data.recordId) redirect(`/admin?section=markets&id=${data.data.code}`);
   return { message: "Modifications enregistrées.", success: true, media: savedMedia, photoColor };
 }

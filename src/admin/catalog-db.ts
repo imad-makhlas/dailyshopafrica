@@ -1,4 +1,5 @@
 import "server-only";
+import type { MarketPreset } from "@/admin/market-presets";
 import { getD1 } from "@/data/d1";
 import { normalizeSearch, type Campaign, type Category, type Product, type ProviderKey } from "@/domain/catalog";
 import type { Market } from "@/domain/markets";
@@ -63,12 +64,12 @@ export function adminCatalog() {
     async categoryExists(slug: string) {
       return Boolean(await db.prepare("SELECT 1 FROM categories WHERE slug = ?").bind(slug).first());
     },
-    async offerReferencesExist(market: string, product: string, provider: ProviderKey) {
+    async offerReferencesExist(market: string, product: string, provider: ProviderKey, canCreateMarket: boolean) {
       return Boolean(await db.prepare(`
-        SELECT 1 WHERE EXISTS (SELECT 1 FROM markets WHERE code = ?)
+        SELECT 1 WHERE (? OR EXISTS (SELECT 1 FROM markets WHERE code = ?))
           AND EXISTS (SELECT 1 FROM products WHERE slug = ?)
           AND EXISTS (SELECT 1 FROM providers WHERE key = ?)
-      `).bind(market, product, provider).first());
+      `).bind(Number(canCreateMarket), market, product, provider).first());
     },
     async saveCategory({ slug, name, image }: Category) {
       await db.prepare(`
@@ -76,12 +77,12 @@ export function adminCatalog() {
         ON CONFLICT(slug) DO UPDATE SET name = excluded.name, image = excluded.image, searchName = excluded.searchName
       `).bind(slug, name, image, normalizeSearch(name)).run();
     },
-    async saveMarket({ code, name, locale, currency, delivery, active }: AdminMarket) {
-      await db.prepare(`
-        INSERT INTO markets (code, name, locale, currency, delivery, active) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(code) DO UPDATE SET name = excluded.name, locale = excluded.locale, currency = excluded.currency,
-          delivery = excluded.delivery, active = excluded.active
-      `).bind(code, name, locale, currency, delivery, Number(active)).run();
+    async saveMarket({ code, name, locale, currency, delivery, active }: AdminMarket, editing: boolean) {
+      const statement = editing
+        ? "UPDATE markets SET name = ?, locale = ?, currency = ?, delivery = ?, active = ? WHERE code = ?"
+        : "INSERT INTO markets (name, locale, currency, delivery, active, code) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING";
+      const result = await db.prepare(statement).bind(name, locale, currency, delivery, Number(active), code).run();
+      return result.meta.changes > 0;
     },
     async saveProvider({ key, label, enabled }: AdminProvider) {
       await db.prepare(`
@@ -100,8 +101,8 @@ export function adminCatalog() {
         Number(published), normalizeSearch(`${name} ${description}`)).run();
     },
     async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
-      manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer) {
-      await db.prepare(`
+      manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer, market?: MarketPreset) {
+      const offer = db.prepare(`
         INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
           manualFulfillment, adcomboApi, adcomboVariantId)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -110,7 +111,19 @@ export function adminCatalog() {
           popular = excluded.popular, isNew = excluded.isNew, manualFulfillment = excluded.manualFulfillment,
           adcomboApi = excluded.adcomboApi, adcomboVariantId = excluded.adcomboVariantId
       `).bind(id, marketCode, productSlug, providerKey, externalId, price, Number(active), Number(popular), Number(isNew),
-        Number(manualFulfillment), Number(adcomboApi), adcomboVariantId).run();
+        Number(manualFulfillment), Number(adcomboApi), adcomboVariantId);
+      if (!market) {
+        await offer.run();
+        return;
+      }
+
+      await db.batch([
+        db.prepare(`
+          INSERT INTO markets (code, name, locale, currency, delivery, active)
+          VALUES (?, ?, ?, ?, '', 0) ON CONFLICT(code) DO NOTHING
+        `).bind(market.code, market.name, market.locale, market.currency),
+        offer,
+      ]);
     },
     async saveCampaign(id: string, offerId: string, slug: string, config: Campaign, published: boolean, editing: boolean) {
       const result = editing
