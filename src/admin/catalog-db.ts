@@ -88,15 +88,37 @@ export function adminCatalog() {
         ON CONFLICT(key) DO UPDATE SET label = excluded.label, enabled = excluded.enabled
       `).bind(key, providerDisplayName(key, label), Number(enabled)).run();
     },
-    async saveProduct({ slug, name, description, categorySlug, media, features, published }: AdminProduct) {
-      await db.prepare(`
-        INSERT INTO products (slug, name, description, categorySlug, media, features, published, searchText)
+    async saveProduct({ slug, name, description, categorySlug, media, features, published }: AdminProduct, editing: boolean) {
+      const statement = editing ? `
+        UPDATE products SET name = ?, description = ?, categorySlug = ?, media = ?, features = ?, published = ?, searchText = ?
+        WHERE slug = ?
+      ` : `
+        INSERT INTO products (name, description, categorySlug, media, features, published, searchText, slug)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(slug) DO UPDATE SET name = excluded.name, description = excluded.description,
           categorySlug = excluded.categorySlug, media = excluded.media, features = excluded.features,
           published = excluded.published, searchText = excluded.searchText
-      `).bind(slug, name, description, categorySlug, JSON.stringify(media), JSON.stringify(features),
-        Number(published), normalizeSearch(`${name} ${description}`)).run();
+      `;
+      const result = await db.prepare(statement).bind(name, description, categorySlug, JSON.stringify(media), JSON.stringify(features),
+        Number(published), normalizeSearch(`${name} ${description}`), slug).run();
+      return result.meta.changes > 0;
+    },
+    async deleteProduct(slug: string) {
+      const deletableProduct = `
+        SELECT p.slug FROM products p WHERE p.slug = ? AND NOT EXISTS (
+          SELECT 1 FROM orders o JOIN offers f ON f.id = o.offerId
+          WHERE f.productSlug = p.slug AND o.status <> 'MOCK_ACCEPTED'
+        )
+      `;
+      const deletableOffers = `SELECT id FROM offers WHERE productSlug IN (${deletableProduct})`;
+      const [, , , , remaining] = await db.batch([
+        db.prepare(`DELETE FROM campaigns WHERE offerId IN (${deletableOffers})`).bind(slug),
+        db.prepare(`DELETE FROM orders WHERE status = 'MOCK_ACCEPTED' AND offerId IN (${deletableOffers})`).bind(slug),
+        db.prepare(`DELETE FROM offers WHERE productSlug IN (${deletableProduct})`).bind(slug),
+        db.prepare(`DELETE FROM products WHERE slug IN (${deletableProduct})`).bind(slug),
+        db.prepare("SELECT slug FROM products WHERE slug = ?").bind(slug),
+      ]);
+      return remaining.results.length === 0;
     },
     async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, previousPrice, active, popular, isNew,
       manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer, market?: MarketPreset) {

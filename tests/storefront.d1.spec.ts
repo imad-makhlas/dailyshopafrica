@@ -343,6 +343,80 @@ test("previous prices are optional and mobile checkout uses the current price", 
   }
 });
 
+test("product deletion keeps real orders and removes catalog records after confirmation", async ({ page }) => {
+  const slug = `suppression-${randomUUID().slice(0, 8)}`;
+  const name = `Produit ${slug}`;
+  const offerId = randomUUID();
+  const realOrder = randomUUID();
+  const demoOrder = randomUUID();
+  const campaignPath = `/ci/landing/${slug}`;
+  const counts = () => executeLocalD1(`
+    SELECT (SELECT count(*) FROM products WHERE slug = '${slug}') AS products,
+      (SELECT count(*) FROM offers WHERE id = '${offerId}') AS offers,
+      (SELECT count(*) FROM campaigns WHERE offerId = '${offerId}') AS campaigns,
+      (SELECT count(*) FROM orders WHERE offerId = '${offerId}') AS orders
+  `)[0].results[0];
+
+  try {
+    executeLocalD1(`
+      INSERT INTO products (slug, name, description, categorySlug, features, media, published, searchText)
+      SELECT '${slug}', '${name}', description, categorySlug, features, media, 1, '${name}'
+      FROM products WHERE slug = 'casque-studio';
+      INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew)
+      VALUES ('${offerId}', 'ci', '${slug}', 'CODINAFRICA', 'SUPPRESSION-TEST', 18000, 1, 0, 0);
+      INSERT INTO campaigns (id, offerId, marketCode, slug, config, published)
+      SELECT '${randomUUID()}', '${offerId}', 'ci', '${slug}', config, 1
+      FROM campaigns WHERE marketCode = 'ci' AND slug = 'casque-studio';
+      INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, createdAt) VALUES
+      ('${realOrder}', '${offerId}', 'SUBMITTED', 18000, 'XOF', 1, datetime('now')),
+      ('${demoOrder}', '${offerId}', 'MOCK_ACCEPTED', 18000, 'XOF', 1, datetime('now'));
+    `);
+    expect((await page.request.get(campaignPath)).status()).toBe(200);
+    await page.goto(`/admin?section=products&id=${slug}`);
+    await page.getByLabel("Identifiant", { exact: true }).fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto(`/admin?section=products&id=${slug}`);
+
+    const trigger = page.getByRole("button", { name: "Supprimer le produit", exact: true });
+    const dialog = page.getByRole("dialog", { name: `Supprimer ${name} ?` });
+    const confirm = dialog.getByRole("button", { name: "Supprimer définitivement", exact: true });
+    await trigger.click();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect(dialog).toBeHidden();
+    expect(counts()).toEqual({ products: 1, offers: 1, campaigns: 1, orders: 2 });
+
+    await trigger.click();
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText("Ce produit est lié à des commandes.");
+    expect(counts()).toEqual({ products: 1, offers: 1, campaigns: 1, orders: 2 });
+
+    executeLocalD1(`DELETE FROM orders WHERE reference = '${realOrder}'`);
+    const staleEditor = await page.context().newPage();
+    await staleEditor.goto(`/admin?section=products&id=${slug}`);
+    await expect(staleEditor.getByLabel("Nom", { exact: true })).toHaveValue(name);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await confirm.click();
+    await expect(page.getByRole("status")).toHaveText("Produit supprimé.");
+    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+    expect((await page.request.get(campaignPath)).status()).toBe(404);
+    expect((await page.request.get(`/ci/products/${slug}`)).status()).toBe(404);
+
+    await staleEditor.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(staleEditor.getByRole("status")).toHaveText("Ce produit a été supprimé. Revenez à la liste des produits.");
+    expect(counts()).toEqual({ products: 0, offers: 0, campaigns: 0, orders: 0 });
+  } finally {
+    executeLocalD1(`
+      DELETE FROM orders WHERE reference IN ('${realOrder}', '${demoOrder}');
+      DELETE FROM campaigns WHERE offerId = '${offerId}';
+      DELETE FROM offers WHERE id = '${offerId}';
+      DELETE FROM products WHERE slug = '${slug}';
+    `);
+  }
+});
+
 test("D1 powers catalog search, authorized edits and campaign publishing", async ({ page, baseURL }) => {
   const anonymousAdmin = await fetch(new URL("/admin", baseURL));
   expect(anonymousAdmin.status).toBe(200);

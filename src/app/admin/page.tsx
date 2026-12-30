@@ -8,6 +8,7 @@ import { backOfficeEnabled, hasAdminSession } from "@/admin/access";
 import { AdminSignIn } from "@/admin/sign-in";
 import { signOutAdmin } from "@/admin/session-actions";
 import { AdminForm } from "@/admin/form";
+import { ProductDelete } from "@/admin/product-delete";
 import { AdminRecordList } from "@/admin/search-fields";
 import { adminSections, getEditor, type AdminSection } from "@/admin/editor";
 import { refreshAdcomboStatuses, updateManualOrder } from "@/admin/order-actions";
@@ -208,6 +209,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
           <h3>Catalogue indisponible</h3><p>L’administration du catalogue nécessite la liaison Cloudflare D1.</p>
         </div>}
         {catalogEnabled && section === "orders" && <RecentOrders selectedReference={id} adcomboRefresh={typeof query.adcombo === "string" ? query.adcombo : ""} />}
+        {section === "products" && query.deleted === "1" && <p className="admin-orders-feedback" role="status">Produit supprimé.</p>}
         {dependency && <section className="admin-panel admin-empty">
           <span className="admin-empty-icon"><DependencyIcon size={26} strokeWidth={1.6} aria-hidden /></span>
           <h3>{dependency.title}</h3>
@@ -222,6 +224,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
             <div className="admin-panel-heading"><h3>{selected?.label ?? newRecordTitles[section as AdminSection]}</h3></div>
             <AdminForm key={`${section}:${id}`} section={section} recordId={selected?.value} fields={editor.fields}
               countryOptions={editor.countryOptions} />
+            {section === "products" && selected && <ProductDelete key={selected.value} slug={selected.value} name={selected.label} />}
           </section>
         </div>}
       </div>

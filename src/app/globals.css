@@ -600,6 +600,21 @@ select:is([multiple], [size]:not([size="1"])) option:checked { background: var(-
 .admin-form-message { display: inline-flex; align-items: center; gap: 7px; margin: 0; max-width: 100%; font-size: 13px; }
 .admin-form-message.text-brand { color: var(--admin-ink); }
 .admin-form-message.form-error { color: var(--admin-ink); background: var(--admin-neutral); padding: 7px 9px; border-radius: 7px; }
+.admin-product-delete { display: flex; justify-content: flex-end; padding: 12px clamp(14px, 2.4vw, 24px); border-top: 1px solid var(--admin-line); }
+.admin-workspace .admin-delete-trigger { color: #8c2929; gap: 8px; }
+.admin-workspace .admin-delete-trigger:hover { background: #fff2f2; border-color: #e9caca; }
+.admin-delete-dialog {
+  margin: auto; width: min(calc(100% - 32px), 460px); max-height: calc(100dvh - 32px); overflow: auto;
+  padding: clamp(16px, 4vw, 24px); color: var(--admin-ink); background: var(--admin-surface);
+  border: 1px solid var(--admin-line); border-radius: 15px; box-shadow: 0 20px 55px #1112;
+}
+.admin-delete-dialog::backdrop { background: #16251d66; }
+.admin-delete-dialog h4 { font-size: 1.16rem; font-weight: 680; overflow-wrap: anywhere; }
+.admin-delete-dialog p { margin-top: 9px; font-size: .88rem; line-height: 1.5; }
+.admin-delete-error { padding: 9px 11px; border-radius: 8px; color: #782323; background: #fff2f2; }
+.admin-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.admin-delete-dialog .admin-delete-confirm { color: #fff; border-color: #8c2929; background: #8c2929; }
+.admin-delete-dialog .admin-delete-confirm:hover { color: #fff; border-color: #732222; background: #732222; }
 .admin-form-message.text-brand svg { box-sizing: content-box; flex: none; padding: 4px; border-radius: 50%; background: var(--admin-accent); }
 .admin-orders-panel { padding: clamp(15px, 2vw, 22px); }
 .admin-orders-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

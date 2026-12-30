@@ -27,7 +27,7 @@ const fields = z.discriminatedUnion("section", [
     locale: z.string().regex(/^[a-z]{2,3}-[A-Z]{2}$/),
     currency: z.string().regex(/^[A-Z]{3}$/), delivery: z.string().trim().max(1000), active: checked }),
   z.object({ section: z.literal("providers"), key: z.enum(providerKeys), label: short, enabled: checked }),
-  z.object({ section: z.literal("products"), slug, name: short, description: z.string().trim().min(1).max(1500), categorySlug: slug,
+  z.object({ section: z.literal("products"), slug, recordId: slug.optional(), name: short, description: z.string().trim().min(1).max(1500), categorySlug: slug,
     features: z.string().max(1200), media: z.string().max(1000), published: checked,
     photoColor: optionalColor, themeColor: optionalColor }),
   z.object({ section: z.literal("offers"), marketCode, productSlug: slug, providerKey: z.enum(providerKeys),
@@ -45,6 +45,22 @@ const fields = z.discriminatedUnion("section", [
 ]);
 
 export type AdminState = { message?: string; success?: boolean; media?: string[]; photoColor?: string };
+
+export async function deleteAdminProduct(_state: AdminState, formData: FormData): Promise<AdminState> {
+  if (!usesD1() || !(await hasAdminSession())) return { message: "Accès indisponible." };
+  const product = slug.safeParse(formData.get("slug"));
+  if (!product.success) return { message: "Identifiant produit invalide." };
+
+  try {
+    if (!(await adminCatalog().deleteProduct(product.data))) {
+      return { message: "Ce produit est lié à des commandes. Décochez « Publié » pour le retirer de la boutique et conserver son historique." };
+    }
+  } catch {
+    return { message: "La suppression a échoué. Réessayez." };
+  }
+  revalidatePath("/", "layout");
+  redirect("/admin?section=products&deleted=1");
+}
 
 export async function saveAdminRecord(_state: AdminState, formData: FormData): Promise<AdminState> {
   if (!usesD1() || !(await hasAdminSession())) return { message: "Accès indisponible." };
@@ -85,7 +101,8 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "products": {
-        const { slug, name, description, categorySlug, published, media, features, photoColor: analyzedColor, themeColor } = data.data;
+        const { slug, recordId, name, description, categorySlug, published, media, features, photoColor: analyzedColor, themeColor } = data.data;
+        if (recordId && recordId !== slug) return { message: "L’identifiant d’un produit existant est fixe." };
         if (!(await db.categoryExists(categorySlug))) return { message: "La catégorie sélectionnée est introuvable." };
         const result = await saveCatalogMedia(media, formData);
         if ("message" in result) return result;
@@ -94,10 +111,11 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
           src, alt: name, kind: isProductVideo(src) ? "VIDEO" : "IMAGE",
           ...(src === primary ? { photoColor: analyzedColor, themeColor } : {}),
         }));
-        await db.saveProduct({
+        const saved = await db.saveProduct({
           slug, name, description, categorySlug, published, media: items,
           features: lines(features),
-        });
+        }, Boolean(recordId));
+        if (!saved) return { message: "Ce produit a été supprimé. Revenez à la liste des produits." };
         savedMedia = result.paths;
         photoColor = primary ? analyzedColor : undefined;
         break;

@@ -26,10 +26,10 @@ export async function claimAdcomboOrder(reference: string, order: NewOrder, land
   const [claim, current] = await db.batch<{ offerId: string; reference?: string; provider?: string }>([
     db.prepare(`
       INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, attribution, createdAt, affiliateDetails)
-      VALUES (?, ?, 'ADCOMBO_SENDING', ?, ?, ?, ?, ?, ?)
+      SELECT ?, id, 'ADCOMBO_SENDING', ?, ?, ?, ?, ?, ? FROM offers WHERE id = ?
       ON CONFLICT(reference) DO NOTHING RETURNING reference
-    `).bind(reference, offerId, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString(),
-      JSON.stringify({ provider: "ADCOMBO", landingPath } satisfies AdcomboDetails)),
+    `).bind(reference, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString(),
+      JSON.stringify({ provider: "ADCOMBO", landingPath } satisfies AdcomboDetails), offerId),
     db.prepare(`
       SELECT offerId, json_extract(affiliateDetails, '$.provider') AS provider FROM orders WHERE reference = ?
     `).bind(reference),
@@ -78,8 +78,9 @@ export async function registerManualOrder(reference: string, order: NewOrder, de
   const [, , current] = await db.batch<{ offerId: string; status: OrderStatus }>([
     db.prepare(`
       INSERT INTO orders (reference, offerId, status, unitPrice, currency, quantity, attribution, createdAt)
-      VALUES (?, ?, 'AWAITING_MANUAL_SUBMISSION', ?, ?, ?, ?, ?) ON CONFLICT(reference) DO NOTHING
-    `).bind(reference, offerId, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString()),
+      SELECT ?, id, 'AWAITING_MANUAL_SUBMISSION', ?, ?, ?, ?, ? FROM offers WHERE id = ?
+      ON CONFLICT(reference) DO NOTHING
+    `).bind(reference, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString(), offerId),
     db.prepare(`
       INSERT INTO orderDeliveryDetails (reference, fullName, phone, city, address, productName, externalOfferId)
       SELECT reference, ?, ?, ?, ?, ?, ? FROM orders
