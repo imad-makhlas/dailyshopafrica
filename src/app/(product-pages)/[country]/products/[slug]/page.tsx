@@ -31,5 +31,5 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     const search = forwarded.toString();
     redirect(`/${country}/landing/${encodeURIComponent(campaignSlug)}${search ? `?${search}` : ""}`);
   }
-  return <ProductPresentation listing={listing} market={market} path={`/${country}/products/${slug}`} attribution={readAttribution((key) => query[key])} />;
+  return <ProductPresentation listing={listing} market={market} attribution={readAttribution((key) => query[key])} />;
 }

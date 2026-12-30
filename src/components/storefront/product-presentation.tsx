@@ -6,14 +6,12 @@ import { ProductCard } from "@/components/storefront/cards";
 import { OrderForm } from "@/components/storefront/order-form";
 import { ProductMedia } from "@/components/storefront/product-media";
 import { ProductThemeFrame } from "@/components/storefront/product-theme-frame";
-import { StructuredData } from "@/components/storefront/structured-data";
 import { getProductSuggestions } from "@/data/storefront";
 import { getStorefrontCopy } from "@/data/storefront-language";
 import type { Campaign, Listing } from "@/domain/catalog";
 import { formatPrice, type Market } from "@/domain/markets";
 import type { Attribution } from "@/domain/order";
 import { productPalette } from "@/domain/product-theme";
-import { siteOrigin } from "@/domain/seo";
 import styles from "./product-presentation.module.css";
 
 const benefitIcons = [Package, Sparkles, Gift];
@@ -29,8 +27,8 @@ function summary(description: string) {
   return description.slice(0, 217).replace(/\s+\S*$/, "") + "…";
 }
 
-export async function ProductPresentation({ listing, market, campaign, path, attribution }: {
-  listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution;
+export async function ProductPresentation({ listing, market, campaign, attribution }: {
+  listing: Listing; market: Market; campaign?: Campaign; attribution: Attribution;
 }) {
   const { product, category, price } = listing;
   const [suggestions, t] = await Promise.all([getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy()]);
@@ -56,11 +54,6 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
   return <ProductThemeFrame className={`${styles.page} ${campaignClass}`} palette={palette} automatic={automatic}
     layout={campaign?.layout ?? "STANDARD"} font={campaign?.font} motion={campaign?.motion}>
-    <StructuredData data={{
-      "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description,
-      url: new URL(path, siteOrigin).href, category: category.name,
-      image: media.filter(({ kind }) => kind === "IMAGE").map(({ src }) => new URL(src, siteOrigin).href),
-    }} />
     <div className={`product-page-shell ${styles.hero}`}>
       <div className={styles.heroMedia}><ProductMedia media={media} copy={t.product} /></div>
       <header className={styles.heroCopy}>
