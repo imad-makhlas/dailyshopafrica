@@ -29,9 +29,12 @@ export function marketFlagSource(code: string) {
   return localFlags.has(code) ? `/flags/${code}.png` : `https://flagcdn.com/w640/${encodeURIComponent(code)}.png`;
 }
 
+export function currencyFractionDigits(currency: string) {
+  return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 0;
+}
+
 export function formatPrice(amount: number, market: Pick<Market, "locale" | "currency">) {
   if (market.currency === "XOF") return `${new Intl.NumberFormat(market.locale).format(amount)} FCFA`;
   const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0;
-  return formatter.format(amount / 10 ** digits);
+  return formatter.format(amount / 10 ** currencyFractionDigits(market.currency));
 }

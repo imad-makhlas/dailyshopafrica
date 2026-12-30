@@ -6,12 +6,15 @@ import { ProductCard } from "@/components/storefront/cards";
 import { OrderForm } from "@/components/storefront/order-form";
 import { ProductMedia } from "@/components/storefront/product-media";
 import { ProductThemeFrame } from "@/components/storefront/product-theme-frame";
+import { StructuredData } from "@/components/storefront/structured-data";
 import { getProductSuggestions } from "@/data/storefront";
 import { getStorefrontCopy } from "@/data/storefront-language";
 import type { Campaign, Listing } from "@/domain/catalog";
-import { formatPrice, type Market } from "@/domain/markets";
+import { currencyFractionDigits, formatPrice, type Market } from "@/domain/markets";
 import type { Attribution } from "@/domain/order";
 import { productPalette } from "@/domain/product-theme";
+import { siteOrigin } from "@/domain/seo";
+import { checkoutMode } from "@/integrations/checkout-mode";
 import styles from "./product-presentation.module.css";
 
 const benefitIcons = [Package, Sparkles, Gift];
@@ -27,8 +30,8 @@ function summary(description: string) {
   return description.slice(0, 217).replace(/\s+\S*$/, "") + "…";
 }
 
-export async function ProductPresentation({ listing, market, campaign, attribution }: {
-  listing: Listing; market: Market; campaign?: Campaign; attribution: Attribution;
+export async function ProductPresentation({ listing, market, campaign, path, attribution }: {
+  listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution;
 }) {
   const { product, category, price } = listing;
   const [suggestions, t] = await Promise.all([getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy()]);
@@ -50,10 +53,24 @@ export async function ProductPresentation({ listing, market, campaign, attributi
     ? productPalette(product.categorySlug, savedColor ?? (automatic ? "#596a5f" : undefined), overrides)
     : standardPalette;
   const formattedPrice = formatPrice(price, market);
+  const mode = checkoutMode(listing.offer);
+  const acceptsOrders = mode !== "simulation";
+  const productUrl = new URL(path, siteOrigin).href;
   const actionLabel = campaign?.actionLabel && !/simul|démo/i.test(campaign.actionLabel) ? campaign.actionLabel : t.product.order;
   const campaignClass = campaign?.layout === "FEATURE" ? "campaign-feature" : campaign ? "campaign-editorial" : "";
   return <ProductThemeFrame className={`${styles.page} ${campaignClass}`} palette={palette} automatic={automatic}
     layout={campaign?.layout ?? "STANDARD"} font={campaign?.font} motion={campaign?.motion}>
+    {acceptsOrders && <StructuredData data={{
+      "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description,
+      url: productUrl, category: category.name,
+      ...(previewPhoto && { image: media.filter(({ kind }) => kind === "IMAGE").map(({ src }) => new URL(src, siteOrigin).href) }),
+      offers: {
+        "@type": "Offer",
+        url: productUrl,
+        price: price / 10 ** currencyFractionDigits(market.currency),
+        priceCurrency: market.currency,
+      },
+    }} />}
     <div className={`product-page-shell ${styles.hero}`}>
       <div className={styles.heroMedia}><ProductMedia media={media} copy={t.product} /></div>
       <header className={styles.heroCopy}>
@@ -97,7 +114,8 @@ export async function ProductPresentation({ listing, market, campaign, attributi
         <section id="commande" tabIndex={-1} className={styles.order} aria-labelledby="product-order">
           <h2 id="product-order">{t.product.orderHeading}</h2>
           <p className={styles.orderPrice}>{formattedPrice} {t.product.perUnit}</p>
-          <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution} copy={t.order} embedded />
+          <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution}
+            copy={t.order} mode={mode} pagePath={path} embedded />
         </section>
       </div>
     </div>

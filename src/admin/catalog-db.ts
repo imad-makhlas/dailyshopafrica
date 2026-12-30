@@ -8,7 +8,8 @@ type AdminMarket = Market & { active: boolean };
 type AdminProvider = { key: ProviderKey; label: string; enabled: boolean };
 type AdminOffer = {
   id: string; marketCode: string; productSlug: string; providerKey: ProviderKey; externalId: string;
-  price: number; active: boolean; popular: boolean; isNew: boolean;
+  price: number; active: boolean; popular: boolean; isNew: boolean; manualFulfillment: boolean;
+  adcomboApi: boolean; adcomboVariantId: string | null;
 };
 type AdminCampaign = { id: string; offerId: string; marketCode: string; slug: string; config: unknown; published: boolean };
 
@@ -43,10 +44,16 @@ export function adminCatalog() {
     },
     async listOffers() {
       const { results } = await db.prepare(`
-        SELECT id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew
+        SELECT id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+          manualFulfillment, adcomboApi, adcomboVariantId
         FROM offers ORDER BY marketCode, productSlug
-      `).all<Omit<AdminOffer, "active" | "popular" | "isNew"> & { active: number; popular: number; isNew: number }>();
-      return results.map((row) => ({ ...row, active: Boolean(row.active), popular: Boolean(row.popular), isNew: Boolean(row.isNew) }));
+      `).all<Omit<AdminOffer, "active" | "popular" | "isNew" | "manualFulfillment" | "adcomboApi"> & {
+        active: number; popular: number; isNew: number; manualFulfillment: number; adcomboApi: number;
+      }>();
+      return results.map((row) => ({
+        ...row, active: Boolean(row.active), popular: Boolean(row.popular), isNew: Boolean(row.isNew),
+        manualFulfillment: Boolean(row.manualFulfillment), adcomboApi: Boolean(row.adcomboApi),
+      }));
     },
     async listCampaigns() {
       const { results } = await db.prepare("SELECT id, offerId, marketCode, slug, config, published FROM campaigns ORDER BY slug")
@@ -92,14 +99,18 @@ export function adminCatalog() {
       `).bind(slug, name, description, categorySlug, JSON.stringify(media), JSON.stringify(features),
         Number(published), normalizeSearch(`${name} ${description}`)).run();
     },
-    async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew }: AdminOffer) {
+    async saveOffer({ id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+      manualFulfillment, adcomboApi, adcomboVariantId }: AdminOffer) {
       await db.prepare(`
-        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO offers (id, marketCode, productSlug, providerKey, externalId, price, active, popular, isNew,
+          manualFulfillment, adcomboApi, adcomboVariantId)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(marketCode, productSlug) DO UPDATE SET providerKey = excluded.providerKey,
           externalId = excluded.externalId, price = excluded.price, active = excluded.active,
-          popular = excluded.popular, isNew = excluded.isNew
-      `).bind(id, marketCode, productSlug, providerKey, externalId, price, Number(active), Number(popular), Number(isNew)).run();
+          popular = excluded.popular, isNew = excluded.isNew, manualFulfillment = excluded.manualFulfillment,
+          adcomboApi = excluded.adcomboApi, adcomboVariantId = excluded.adcomboVariantId
+      `).bind(id, marketCode, productSlug, providerKey, externalId, price, Number(active), Number(popular), Number(isNew),
+        Number(manualFulfillment), Number(adcomboApi), adcomboVariantId).run();
     },
     async saveCampaign(id: string, offerId: string, slug: string, config: Campaign, published: boolean, editing: boolean) {
       const result = editing

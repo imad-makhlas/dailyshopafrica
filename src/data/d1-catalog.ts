@@ -11,7 +11,7 @@ const availableOffers = `
   JOIN categories c ON c.slug = p.categorySlug
 `;
 const listingFields = `
-  o.id, o.price, o.popular, o.isNew, o.providerKey, o.externalId,
+  o.id, o.price, o.popular, o.isNew, o.providerKey, o.externalId, o.manualFulfillment, o.adcomboApi, o.adcomboVariantId,
   p.slug, p.name, p.description, p.features, p.media,
   c.slug AS categorySlug, c.name AS categoryName, c.image AS categoryImage
 `;
@@ -23,6 +23,8 @@ const allSearchTermsMatch = `NOT EXISTS (
 
 type ListingRow = {
   id: string; price: number; popular: number; isNew: number; providerKey: ProviderKey; externalId: string;
+  manualFulfillment: number;
+  adcomboApi: number; adcomboVariantId: string | null;
   slug: string; name: string; description: string; features: string; media: string;
   categorySlug: string; categoryName: string; categoryImage: string;
 };
@@ -38,7 +40,11 @@ function toListing(row: ListingRow): Listing {
     },
     category: { slug: row.categorySlug, name: row.categoryName, image: row.categoryImage },
     price: row.price, popular: Boolean(row.popular), isNew: Boolean(row.isNew),
-    offer: { id: row.id, provider: row.providerKey, externalId: row.externalId },
+    offer: {
+      id: row.id, provider: row.providerKey, externalId: row.externalId,
+      manualFulfillment: Boolean(row.manualFulfillment),
+      adcomboApi: Boolean(row.adcomboApi), adcomboVariantId: row.adcomboVariantId ?? undefined,
+    },
   };
 }
 

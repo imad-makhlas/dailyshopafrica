@@ -23,5 +23,5 @@ export default async function Landing({ params, searchParams }: PageProps<"/[cou
   const { country, slug } = await params;
   const [market, result, query] = await Promise.all([requireMarket(country), getCampaign(country, slug), searchParams]);
   if (!result) notFound();
-  return <ProductPresentation {...result} market={market} attribution={readAttribution((key) => query[key])} />;
+  return <ProductPresentation {...result} market={market} path={`/${country}/landing/${slug}`} attribution={readAttribution((key) => query[key])} />;
 }

@@ -4,7 +4,7 @@ import { useActionState, useId, useState } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { submitOrder } from "./order-actions";
 import { Button } from "@/components/ui/button";
-import { maxOrderQuantity, orderQuantitySchema, type Attribution, type OrderFormState } from "@/domain/order";
+import { maxOrderQuantity, orderQuantitySchema, type Attribution, type CheckoutMode, type OrderFormState } from "@/domain/order";
 import { formatPrice, type Market } from "@/domain/markets";
 import type { StorefrontCopy } from "@/domain/storefront-copy";
 import styles from "./order-form.module.css";
@@ -16,12 +16,17 @@ const placeholders: Record<string, { city: string; phone: string }> = {
   tg: { city: "Lomé", phone: "90000000" },
 };
 
-export function OrderForm({ market, unitPrice, slug, reference, attribution, copy, embedded = false }: {
+export function OrderForm({ market, unitPrice, slug, reference, attribution, copy, mode, pagePath, embedded = false }: {
   market: Market; unitPrice: number; slug: string; reference: string; attribution: Attribution;
-  copy: StorefrontCopy["order"]; embedded?: boolean;
+  copy: StorefrontCopy["order"]; mode: CheckoutMode; pagePath: string; embedded?: boolean;
 }) {
-  const [state, action, pending] = useActionState(submitOrder.bind(null, market.code, slug), initialState);
-  const [fields, setFields] = useState({ name: "", phone: "", city: "", quantity: "1" });
+  const manual = mode === "codinafrica";
+  const live = mode !== "simulation";
+  const [state, action, pending] = useActionState(
+    submitOrder.bind(null, market.code, slug, reference, mode, unitPrice, pagePath),
+    initialState,
+  );
+  const [fields, setFields] = useState({ name: "", phone: "", address: "", city: "", quantity: "1" });
   const setField = (name: keyof typeof fields, value: string) => setFields((previous) => ({ ...previous, [name]: value }));
   const entries = Object.entries(attribution);
   const hints = placeholders[market.code];
@@ -31,12 +36,17 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
   return <form action={action} className={`order-form ${styles.form}`} data-embedded={embedded ? "" : undefined}>
     <input type="hidden" name="reference" value={reference} />
     {entries.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-    <p className={styles.previewNote}>{copy.previewNote}</p>
+    <p className={styles.previewNote}>{manual ? copy.deliveryNote : live ? copy.adcomboNote : copy.previewNote}
+      {live && <> <a className="underline" href={`/${market.code}/privacy`}>{copy.privacyLink}</a></>}
+      {mode === "adcombo" && <> <a className="underline" href={`/${market.code}/terms`}>{copy.termsLink}</a></>}
+    </p>
     <fieldset className={styles.fields} aria-label={copy.contact}>
-      <label className="field">{copy.name}<input name="name" required minLength={2} maxLength={100} autoComplete="off" placeholder={copy.nameHint} value={fields.name} onChange={(event) => setField("name", event.target.value)} /></label>
-      <label className="field">{copy.phone}<input type="tel" name="phone" required maxLength={20} autoComplete="off" placeholder={`${copy.example} ${hints?.phone ?? "0100000000"}`} value={fields.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
+      <label className="field">{copy.name}<input name="name" required minLength={2} maxLength={100} autoComplete={live ? "name" : "off"} placeholder={live ? undefined : copy.nameHint} value={fields.name} onChange={(event) => setField("name", event.target.value)} /></label>
+      <label className="field">{copy.phone}<input type="tel" name="phone" required maxLength={20} autoComplete={live ? "tel" : "off"} placeholder={`${copy.example} ${hints?.phone ?? "0100000000"}`} value={fields.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
+      {manual && <label className="field">{copy.address}<input name="address" required maxLength={250}
+        autoComplete="street-address" value={fields.address} onChange={(event) => setField("address", event.target.value)} /></label>}
       <div className={styles.lastRow}>
-        <label className="field">{copy.city}<input name="city" required minLength={2} maxLength={100} placeholder={hints ? `${copy.example} ${hints.city}` : copy.cityHint} value={fields.city} onChange={(event) => setField("city", event.target.value)} /></label>
+        <label className="field">{copy.city}<input name="city" required minLength={2} maxLength={100} autoComplete={live ? "address-level2" : "off"} placeholder={hints ? `${copy.example} ${hints.city}` : copy.cityHint} value={fields.city} onChange={(event) => setField("city", event.target.value)} /></label>
         <div className={`field ${styles.quantity}`}>
           <label htmlFor={quantityId}>{copy.quantity}</label>
           <div>
@@ -54,9 +64,11 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
       <div><dt>{copy.total}</dt><dd><output htmlFor={quantityId} aria-live="polite">{quantity.success ? formatPrice(unitPrice * quantity.data, market) : "—"}</output></dd></div>
     </dl>
     {entries.length > 0 && <label className={styles.consent}>
-      <input type="checkbox" name="attributionConsent" /> {copy.consent}
+      <input type="checkbox" name="attributionConsent" /> {live ? copy.deliveryConsent : copy.consent}
     </label>}
     {state.message && <p className="form-error" role="alert">{state.message}</p>}
-    <Button className={styles.submit} type="submit" disabled={pending}>{pending ? copy.pending : copy.submit} <ArrowRight size={16} aria-hidden /></Button>
+    <Button className={styles.submit} type="submit" disabled={pending}>
+      {pending ? copy.pending : live ? copy.sendOrder : copy.submit} <ArrowRight size={16} aria-hidden />
+    </Button>
   </form>;
 }

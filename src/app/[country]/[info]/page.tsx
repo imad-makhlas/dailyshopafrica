@@ -20,11 +20,15 @@ const fr = {
   contactNote: "Coordonnées et horaires à renseigner avant l’ouverture de la boutique.", see: "Consultez la page", demoDetails: "pour le fonctionnement de la démonstration.",
   privacyDraft: "Projet de politique à compléter avant l’ouverture.", mockData: "Données de démonstration",
   mockDataDetails: "Les coordonnées saisies servent uniquement à valider le formulaire et ne sont pas enregistrées dans les commandes simulées. Utilisez des données fictives.",
+  deliveryData: "Demandes de livraison CODinAfrica",
+  deliveryDataDetails: "Pour une offre CODinAfrica ouverte à la commande, DailyShop conserve votre nom, votre téléphone, votre ville et votre adresse dans son espace d’administration afin de les transmettre à CODinAfrica. Les coordonnées sont retirées de la liste de traitement après transmission ou annulation.",
+  adcomboData: "Demandes via AdCombo",
+  adcomboDataDetails: "Pour une offre AdCombo ouverte à la commande, DailyShop transmet votre nom, téléphone, ville et adresse IP à AdCombo pour traiter la demande et vérifier les doublons. Votre dossier DailyShop conserve la référence et l’état de la transmission.",
   attribution: "Attribution publicitaire",
-  attributionDetails: "Dans la démonstration avec base de données, les paramètres de campagne sont enregistrés avec la simulation seulement si vous cochez la case d’autorisation. Aucun pixel publicitaire n’est chargé.",
+  attributionDetails: "Si vous cochez la case d’autorisation, DailyShop enregistre les paramètres de campagne et les transmet à AdCombo pour les demandes liées à ses offres.",
   pending: "Informations à renseigner", privacyPending: "Identité et coordonnées du responsable du traitement, durée de conservation et modalités d’exercice des droits.",
   termsDraft: "Projet de conditions à compléter avant l’ouverture.", status: "Statut de la boutique",
-  statusDetails: "Le catalogue et les tarifs sont présentés à titre de démonstration. Les formulaires simulent une commande.",
+  statusDetails: "Les formulaires marqués comme aperçu simulent une commande. Pour une offre ouverte à la commande, DailyShop transmet votre demande au partenaire indiqué sur le formulaire. Ce partenaire assure la confirmation et communique les modalités de livraison et de paiement.",
   termsPending: "Identité de l’exploitant, conditions de paiement et de livraison, politique de retour et modalités de règlement des litiges.",
 };
 
@@ -34,11 +38,15 @@ const en: typeof fr = {
   contactNote: "Contact details and opening hours will be added before the shop launches.", see: "See", demoDetails: "for details about the demo.",
   privacyDraft: "Draft privacy policy to be completed before launch.", mockData: "Demo data",
   mockDataDetails: "Contact details are used only to validate the form and are not stored with simulated orders. Please use fictional details.",
+  deliveryData: "CODinAfrica delivery requests",
+  deliveryDataDetails: "When a CODinAfrica offer accepts orders, DailyShop stores your name, phone number, city and address in its administration area to pass them to CODinAfrica. Contact details are removed from the processing queue after handoff or cancellation.",
+  adcomboData: "AdCombo requests",
+  adcomboDataDetails: "When an AdCombo offer accepts orders, DailyShop sends your name, phone number, city and IP address to AdCombo to process the request and check for duplicates. DailyShop keeps the request reference and submission status.",
   attribution: "Advertising attribution",
-  attributionDetails: "In the database-backed demo, campaign parameters are saved with the simulated order only if you check the consent box. No tracking pixels are loaded.",
+  attributionDetails: "If you check the consent box, DailyShop saves the campaign parameters and passes them to AdCombo for requests on its offers.",
   pending: "Information to be added", privacyPending: "Data controller identity and contact details, the retention period, and how to exercise your rights.",
   termsDraft: "Draft terms to be completed before launch.", status: "Shop status",
-  statusDetails: "The catalog and prices are for demonstration. The forms simulate an order.",
+  statusDetails: "Forms marked as previews simulate an order. For offers that accept orders, DailyShop passes your request to the partner identified on the form. The partner confirms your request and explains the delivery and payment terms.",
   termsPending: "Shop operator identity, payment and delivery terms, the return policy, and how disputes are handled.",
 };
 
@@ -64,6 +72,8 @@ export default async function InfoPage({ params }: PageProps<"/[country]/[info]"
       {info === "privacy" && <>
         <p className="muted">{copy.privacyDraft}</p>
         <section><h2>{copy.mockData}</h2><p>{copy.mockDataDetails}</p></section>
+        <section><h2>{copy.deliveryData}</h2><p>{copy.deliveryDataDetails}</p></section>
+        <section><h2>{copy.adcomboData}</h2><p>{copy.adcomboDataDetails}</p></section>
         <section><h2>{copy.attribution}</h2><p>{copy.attributionDetails}</p></section>
         <section><h2>{copy.pending}</h2><p>{copy.privacyPending}</p></section>
       </>}

@@ -11,6 +11,121 @@ function executeLocalD1(statement: string) {
   ], { encoding: "utf8", timeout: 20000 }));
 }
 
+test("manual CODinAfrica orders remain private, exportable and removable from the queue", async ({ page, baseURL }) => {
+  const exportPath = "/admin/orders/export?country=ci";
+  expect((await page.request.get(exportPath)).status()).toBe(404);
+  await page.goto("/ci/landing/casque-studio");
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
+  const [activation] = executeLocalD1(
+    "UPDATE offers SET manualFulfillment = 1 WHERE marketCode = 'ci' AND productSlug = 'casque-studio' RETURNING price",
+  );
+  try {
+    await page.goto("/ci/landing/casque-studio");
+    const jsonLd = page.locator('script[type="application/ld+json"]');
+    await expect(jsonLd).toHaveCount(1);
+    expect(JSON.parse((await jsonLd.textContent()) ?? "")).toMatchObject({
+      "@type": "Product",
+      name: "Casque sans fil Studio",
+      offers: {
+        "@type": "Offer", price: Number(activation.results[0].price), priceCurrency: "XOF",
+        url: "https://dailyshopafrica.store/ci/landing/casque-studio",
+      },
+    });
+    await page.getByLabel("Nom complet").fill("Client Test Manuel");
+    await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
+    await page.getByLabel("Ville").fill("Abidjan");
+    await page.getByLabel("Adresse de livraison").fill("Adresse fictive à Abidjan");
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await expect(page.getByRole("heading", { name: "Demande reçue" })).toBeVisible();
+    await expect(page.getByText("Client Test Manuel")).toHaveCount(0);
+    const reference = new URL(page.url()).searchParams.get("ref");
+    if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
+
+    await page.goto("/admin");
+    await page.getByLabel("Identifiant").fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+    await page.goto(`/admin?section=orders&id=${reference}`);
+    const detail = page.getByRole("region", { name: "Saisie manuelle CODinAfrica" });
+    await expect(detail.getByText("Adresse fictive à Abidjan")).toBeVisible();
+    await expect(detail.getByText("Prix unitaire", { exact: true })).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(reference) }).getByRole("link", { name: "Supprimer" })).toHaveCount(0);
+    const csv = await page.request.get(exportPath);
+    expect(csv.ok()).toBeTruthy();
+    expect(csv.headers()["cache-control"]).toBe("private, no-store");
+    expect(await csv.text()).toContain('"Client Test Manuel","0100000000","Abidjan"');
+    expect(await (await page.request.get("/admin/orders/export?country=bf")).text()).not.toContain(reference);
+
+    await detail.getByLabel("Référence CODinAfrica").fill("TEST-IMPORT-01");
+    await detail.getByRole("button", { name: "Marquer comme saisie" }).click();
+    await expect(page.getByRole("row", { name: new RegExp(reference) })).toContainText("TEST-IMPORT-01");
+    expect(await (await page.request.get(exportPath)).text()).not.toContain(reference);
+    await page.goto(new URL(`/admin?section=orders&id=${reference}`, baseURL).href);
+    await expect(detail).toHaveCount(0);
+    const [result] = executeLocalD1(`SELECT * FROM orderDeliveryDetails WHERE reference = '${reference}'`);
+    expect(result.results).toEqual([]);
+  } finally {
+    executeLocalD1("UPDATE offers SET manualFulfillment = 0 WHERE marketCode = 'ci' AND productSlug = 'casque-studio'");
+  }
+});
+
+test("an administrator deletes a simulated order after confirmation", async ({ page }) => {
+  await page.goto("/ci/products/cabas-en-toile");
+  await page.getByLabel("Nom complet").fill("Client Test Simulation");
+  await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
+  await page.getByLabel("Ville").fill("Abidjan");
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Aperçu terminé." })).toBeVisible();
+  const reference = new URL(page.url()).searchParams.get("ref");
+  if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
+
+  await page.goto("/admin?section=orders");
+  await page.getByLabel("Identifiant").fill(testAdmin.username);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Administration");
+  await page.goto("/admin?section=orders");
+
+  const row = page.getByRole("row", { name: new RegExp(reference) });
+  await expect(row).toContainText("Simulation acceptée");
+  await row.getByRole("link", { name: "Supprimer", exact: true }).click();
+  const confirmation = page.getByRole("region", { name: "Supprimer cette simulation ?" });
+  await expect(confirmation).toContainText(reference);
+  await confirmation.getByRole("link", { name: "Retour à la liste" }).click();
+  await expect(row).toBeVisible();
+  await row.getByRole("link", { name: "Supprimer", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Supprimer la simulation" }).click();
+  await expect(row).toHaveCount(0);
+  const [result] = executeLocalD1(`SELECT reference FROM orders WHERE reference = '${reference}'`);
+  expect(result.results).toEqual([]);
+});
+
+test("an AdCombo offer remains simulated when the Worker live flag is off", async ({ page }) => {
+  const offer = "marketCode = 'ci' AND productSlug = 'gourde-isotherme' AND providerKey = 'ADCOMBO'";
+  const [{ results: [original] }] = executeLocalD1(`SELECT externalId, adcomboApi FROM offers WHERE ${offer}`);
+  if (!original) throw new Error("Missing AdCombo offer.");
+  executeLocalD1(`UPDATE offers SET externalId = '12345', adcomboApi = 1 WHERE ${offer}`);
+  try {
+    await page.goto("/ci/checkout/gourde-isotherme?click_id=test-click");
+    await expect(page.getByText("Formulaire en aperçu.", { exact: false })).toBeVisible();
+    await page.getByLabel("Nom complet").fill("Fiction Client");
+    await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
+    await page.getByLabel("Ville").fill("Abidjan");
+    await page.getByRole("button", { name: "Continuer", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Aperçu terminé." })).toBeVisible();
+    const reference = new URL(page.url()).searchParams.get("ref");
+    if (!reference || !/^[a-f0-9-]{36}$/i.test(reference)) throw new Error("Missing checkout reference.");
+    const [result] = executeLocalD1(`SELECT * FROM orders WHERE reference = '${reference}'`);
+    expect(result.results[0]).toMatchObject({
+      status: "MOCK_ACCEPTED", externalOrderId: null, affiliateDetails: null, attribution: null,
+    });
+  } finally {
+    const escapedId = String(original.externalId).replaceAll("'", "''");
+    executeLocalD1(`UPDATE offers SET externalId = '${escapedId}', adcomboApi = ${Number(original.adcomboApi)} WHERE ${offer}`);
+  }
+});
+
 test("D1 powers catalog search, authorized edits and simulated checkout", async ({ page, baseURL }) => {
   const anonymousAdmin = await fetch(new URL("/admin", baseURL));
   expect(anonymousAdmin.status).toBe(200);

@@ -9,6 +9,7 @@ import { usesD1 } from "@/data/d1";
 import { saveCatalogMedia } from "@/data/product-photos";
 import { campaignSchema, colorSchema, isCampaignVideo, providerKeys, type Media } from "@/domain/catalog";
 import { isProductVideo } from "@/domain/product-photos";
+import { parseAdcomboOfferId } from "@/domain/order";
 import { themeKeys } from "@/domain/product-theme";
 
 const slug = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
@@ -26,7 +27,8 @@ const fields = z.discriminatedUnion("section", [
     features: z.string().max(1200), media: z.string().max(1000), published: checked,
     photoColor: optionalColor, themeColor: optionalColor }),
   z.object({ section: z.literal("offers"), marketCode, productSlug: slug, providerKey: z.enum(providerKeys),
-    externalId: short, price: z.coerce.number().int().min(1).max(100000000), active: checked, popular: checked, isNew: checked }),
+    externalId: z.string().trim().max(120), price: z.coerce.number().int().min(1).max(100000000), active: checked, popular: checked, isNew: checked,
+    manualFulfillment: checked, adcomboApi: checked, adcomboVariantId: z.string().trim().max(100).optional() }),
   z.object({
     section: z.literal("campaigns"), recordId: short.optional(), offerId: short, slug, published: checked,
     campaignMedia: z.string().max(1000), video: z.string().trim().max(600).refine((value) => !value || isCampaignVideo(value)),
@@ -91,11 +93,19 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         break;
       }
       case "offers": {
-        const { marketCode, productSlug, providerKey } = data.data;
+        const { marketCode, productSlug, providerKey, manualFulfillment, adcomboApi, adcomboVariantId } = data.data;
+        if (manualFulfillment && providerKey !== "CODINAFRICA") {
+          return { message: "La saisie manuelle est disponible pour les offres CODinAfrica." };
+        }
+        if (!manualFulfillment && !data.data.externalId) return { message: "Renseignez l’identifiant externe de l’offre." };
+        if (adcomboApi && (providerKey !== "ADCOMBO" || !parseAdcomboOfferId(data.data.externalId))) {
+          return { message: "Pour activer l’API, sélectionnez AdCombo et indiquez l’identifiant numérique de l’offre." };
+        }
         if (!(await db.offerReferencesExist(marketCode, productSlug, providerKey))) {
           return { message: "Le pays, le produit ou le partenaire est introuvable." };
         }
-        await db.saveOffer({ ...data.data, id: randomUUID() });
+        await db.saveOffer({ ...data.data, adcomboVariantId: providerKey === "ADCOMBO" ? adcomboVariantId || null : null,
+          id: randomUUID() });
         break;
       }
       case "campaigns": {

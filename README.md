@@ -5,7 +5,7 @@ Boutique en français pour la Côte d’Ivoire, construite avec Next.js App Rout
 ## Architecture
 
 - **Next.js** sert la boutique, le tunnel de commande et le back-office `/admin`.
-- **Cloudflare D1** stocke les catégories, produits, pays, offres, campagnes et simulations de commande. Le Worker accède à la base par la liaison `DB`.
+- **Cloudflare D1** stocke les catégories, produits, pays, offres, campagnes et commandes. Le Worker accède à la base par la liaison `DB`.
 - **Cloudflare Workers** est la cible de déploiement de l’application. En local, Next.js s’exécute avec Node.js.
 - **Cloudflare R2** stocke les photos importées depuis le back-office. D1 garde leurs chemins et l’ordre d’affichage. Les images de démonstration se trouvent dans `public/images`.
 
@@ -49,11 +49,32 @@ Les campagnes partent des couleurs de la photo principale, avec une palette de s
 
 La migration `0002_multiple_campaigns.sql` conserve les campagnes existantes et permet plusieurs slugs pour une même offre. Appliquer les migrations D1 avant de créer une deuxième campagne sur une offre. Les liens UTM continuent à fonctionner dans les simulations avec le consentement prévu dans le formulaire.
 
+## Commandes affiliées CODinAfrica
+
+Les commandes affiliées sont transmises via le dashboard de CODinAfrica. Appliquer les migrations D1 `0003_external_order_reference.sql` et `0004_codinafrica_manual_orders.sql` avant de déployer cette version. Les offres existantes restent en simulation par défaut.
+
+1. Une fois l’offre acceptée chez CODinAfrica, ouvrir **Offres & tarifs** dans DailyShop et cocher **Accepter les commandes à saisir manuellement dans CODinAfrica**.
+2. Dans **Commandes**, ouvrir une demande **À transmettre** et recopier les champs dans **New Order**. Pour traiter un lot, choisir le pays de l’entrepôt et télécharger le CSV des demandes en attente. Dans **Import Orders → Flexible import**, choisir le même pays, charger le CSV directement et vérifier la correspondance des colonnes et l’offre à l’étape de prévisualisation.
+3. Après confirmation de la saisie chez CODinAfrica, ouvrir la demande dans DailyShop et cliquer sur **Marquer comme saisie**. La référence partenaire est facultative. Le téléchargement du CSV laisse les commandes en attente. Comparer les références DailyShop avant de réimporter un fichier.
+
+## Commandes via AdCombo
+
+Appliquer les migrations D1 jusqu’à `0005_adcombo_api.sql` avant le déploiement. L’envoi est désactivé par défaut.
+
+1. Vérifier dans AdCombo que l’offre est autorisée via l’API. Relever son identifiant numérique, son pays, sa devise et son prix. Pour une offre e-commerce, relever aussi le `variant_id` exact.
+2. Dans **Partenaires**, activer AdCombo. Dans **Offres & tarifs**, choisir AdCombo, renseigner l’identifiant externe et, si nécessaire, l’identifiant de variante. Saisir le prix en unité minimale dans DailyShop.
+3. Ajouter `ADCOMBO_API_KEY` comme **Secret** du Worker Cloudflare. Laisser `ADCOMBO_LIVE_ENABLED` à `0` pendant la préparation. Compléter les conditions visibles sur la page de commande et confirmer le parcours de test autorisé avec AdCombo.
+4. Une fois le parcours validé, cocher **Autoriser l’envoi par l’API AdCombo pour cette offre** et définir `ADCOMBO_LIVE_ENABLED` à `1` sur le Worker. Le formulaire demande une IP publique fournie par Cloudflare.
+
+Dans **Commandes**, **Actualiser les statuts AdCombo** récupère les statuts et montants déclarés par le partenaire. Si une transmission est à vérifier, rechercher sa référence DailyShop (`ext_in_id`) chez AdCombo avant toute nouvelle saisie. Les réponses ambiguës ne sont pas renvoyées automatiquement.
+
+Le formulaire précise quand des coordonnées de livraison sont demandées. Elles sont accessibles dans l’admin et retirées de la file de traitement quand la demande est marquée comme saisie ou annulée. Conserver les CSV uniquement le temps de leur import. Vérifier l’accès à l’import flexible pour le compte affilié et compléter les informations légales et les conditions de livraison avant l’ouverture aux visiteurs.
+
 ## Référencement
 
 Le domaine canonique est `https://dailyshopafrica.store`. Après le déploiement, vérifier ce domaine dans Google Search Console et y soumettre `https://dailyshopafrica.store/sitemap.xml`. Le sitemap liste les pages des offres disponibles dans D1, leur catalogue et leurs catégories, avec la campagne principale quand elle remplace la fiche produit.
 
-Les résultats de recherche interne, les variantes de tri, les campagnes secondaires, les pages de commande et les textes provisoires sont exclus de l’indexation. Les fiches décrivent le produit avec ses images en JSON-LD. Les données d’achat enrichies seront à ajouter quand les offres seront réellement ouvertes à la commande.
+Les résultats de recherche interne, les variantes de tri, les campagnes secondaires, les pages de commande et les textes provisoires sont exclus de l’indexation. Les fiches ouvertes à la commande publient un balisage produit JSON-LD avec le prix et la devise de l’offre. Les fiches en simulation conservent leurs métadonnées de référencement sans balisage d’offre.
 
 ## Mettre en service la base de production
 

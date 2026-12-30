@@ -23,7 +23,10 @@ export type Listing = {
   popular: boolean;
   isNew: boolean;
   campaignSlug?: string;
-  offer: { id: string; provider: ProviderKey; externalId: string };
+  offer: {
+    id: string; provider: ProviderKey; externalId: string;
+    manualFulfillment?: boolean; adcomboApi?: boolean; adcomboVariantId?: string;
+  };
 };
 
 const homeCategoryOrder = ["maison", "tech", "beaute", "lifestyle"];
