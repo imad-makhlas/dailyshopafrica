@@ -419,6 +419,11 @@
   font-size: 1.15rem;
 }
 .landing .info { font-size: .88rem; padding: 12px; background: var(--tint); border-radius: 10px; }
+.landing .info a { text-decoration: underline; text-underline-offset: 2px; }
+.landing .error { margin: 0 0 12px; color: var(--accent); font-weight: 700; }
+.landing :global(#form) .consent { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+.landing :global(#form) .consent input { width: 16px; height: 16px; flex: none; margin: 2px 0 0; padding: 0; accent-color: var(--forest); }
+.landing :global(#form) button:disabled { opacity: .7; cursor: wait; }
 .landing :global(#form) label { display: block; font-weight: bold; font-size: .86rem; margin: 14px 0; }
 .landing :global(#form) input {
   width: 100%;

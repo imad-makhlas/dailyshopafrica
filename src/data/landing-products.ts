@@ -1,6 +1,8 @@
 import "server-only";
 import type { LandingProduct } from "@/components/landing/types";
-import type { ProductLandingDesign } from "@/components/storefront/product-presentation";
+import type { Listing } from "@/domain/catalog";
+import { currencyFractionDigits, type Market } from "@/domain/markets";
+import { storefrontCopy } from "@/domain/storefront-copy";
 
 const assets = "/landing/dailyshop-v2";
 const glowyCare: LandingProduct = {
@@ -78,7 +80,9 @@ const glowyCare: LandingProduct = {
       ["¿Qué incluye el pack 2 + 1?", "Recibes tres frascos de 30 ml. Pagas dos y el tercero es de regalo. El total es $338.000 COP con envío incluido."],
     ],
   },
+  checkoutFields: { name: "Nombre completo", phone: "Celular", city: "Ciudad o municipio" },
   sampleFields: [["Nombre completo", "Andrea Pérez"], ["Celular", "+57 300 000 0000"], ["Ciudad o municipio", "Bogotá"]],
+  footerLinks: { help: storefrontCopy.es.helpAndContact, privacy: storefrontCopy.es.privacy, terms: storefrontCopy.es.terms },
   copy: {
     openMenu: "Abrir menú", closeMenu: "Cerrar menú", product: "Producto", review: "Revisar mi pedido",
     previous: "Imagen anterior", next: "Imagen siguiente", zoom: "Ampliar imagen", photos: "Fotos del producto",
@@ -92,22 +96,38 @@ const glowyCare: LandingProduct = {
     disclaimer: "Esta es una demostración. No se envió ningún pedido ni se guardaron datos personales.",
     back: "Volver al producto",
     footer: [
-      "Cuidado personal en Colombia.",
       `© ${new Date().getFullYear()} DailyShop Africa. Todos los derechos reservados.`,
     ],
   },
 };
 
-// Only registered country/slug pairs use the isolated demo. The catalog handles all others.
-const previews: readonly LandingProduct[] = [glowyCare];
+const landings: readonly LandingProduct[] = [glowyCare];
 
-export function getLandingPreview(country: string, slug: string) {
-  return previews.find(product => product.country.code === country && product.slug === slug);
+export function getLandingProduct(country: string, slug: string) {
+  return landings.find(product => product.country.code === country && product.slug === slug);
 }
 
-export function getCatalogLandingDesign(country: string, slug: string): ProductLandingDesign | undefined {
-  const preview = getLandingPreview(country, slug);
-  if (!preview) return;
-  const { title, variant, category, categoryIcon, description, shots, theme, benefits, ingredients, usage } = preview;
-  return { title, variant, category, categoryIcon, description, shots, theme, benefits, ingredients, usage };
+// A catalog edit must never attach old promotional terms to a different offer.
+export function getBundleLanding(market: Market, listing: Listing) {
+  const product = getLandingProduct(market.code, listing.product.slug);
+  if (!product || product.currency !== market.currency || product.provider !== listing.offer.provider
+    || product.offerId !== listing.offer.externalId) return;
+  const scale = 10 ** currencyFractionDigits(market.currency);
+  if (product.bundles[0].price * scale !== listing.price) return;
+  return product;
+}
+
+export function resolveBundleOrder(market: Market, listing: Listing, selection: FormDataEntryValue | null) {
+  const product = getBundleLanding(market, listing);
+  const pack = product?.bundles.find(bundle => String(bundle.quantity) === selection);
+  if (!pack) return;
+  const scale = 10 ** currencyFractionDigits(market.currency);
+  const paid = pack.price * scale / listing.price;
+  if (!Number.isInteger(paid) || paid < 1 || paid > pack.quantity) return;
+  return {
+    paid,
+    gifts: pack.quantity - paid,
+    shipping: pack.shipping * scale,
+    description: `${pack.label} · ${pack.contents} · ${pack.price + pack.shipping} ${market.currency}`,
+  };
 }

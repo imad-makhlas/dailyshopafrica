@@ -1,4 +1,5 @@
 import type { ProviderKey } from "@/domain/catalog";
+import type { Attribution, OrderFormState } from "@/domain/order";
 import { formatPrice } from "@/domain/markets";
 import type { IconName } from "./icons";
 import type { LandingPhotoTheme } from "./theme";
@@ -96,6 +97,8 @@ export type LandingProduct = {
   usage?: Story;
   faq?: { nav: string; heading: Heading; entries: readonly Entry[] };
   sampleFields: readonly Entry[];
+  checkoutFields?: { name: string; phone: string; city: string };
+  footerLinks?: FooterLinks;
   copy: LandingCopy;
 };
 
@@ -118,12 +121,25 @@ export function purchaseSummary(product: LandingProduct, pack: Bundle) {
 
 export type Purchase = ReturnType<typeof purchaseSummary>;
 
-export type PublicPurchase = {
+export type FooterLinks = {
+  help: string;
+  privacy: string;
+  terms: string;
+};
+
+export type BundleCheckout = {
+  submitAction: (state: OrderFormState, data: FormData) => Promise<OrderFormState>;
+  attribution: Attribution;
+  consent: string;
+  submitLabel: string;
+  pendingLabel: string;
+  fields: NonNullable<LandingProduct["checkoutFields"]>;
+  links: FooterLinks;
+};
+
+export type PublicPurchase = FooterLinks & {
   href?: string;
   unavailable: string;
   perUnit: string;
   previousPrice?: string;
-  help: string;
-  privacy: string;
-  terms: string;
 };

@@ -131,8 +131,9 @@ async function RecentOrders({ selectedReference, adcomboRefresh }: { selectedRef
       <tbody role="rowgroup">{orders.map(({ reference, productName, market, quantity, unitPrice, currency, status, externalOrderId, createdAt, adcombo }) => <tr key={reference} role="row">
         <td className="admin-order-reference" role="cell" data-label="Référence">{reference}</td>
         <td className="admin-order-product" role="cell">{productName}</td>
-        <td role="cell" data-label="Pays">{market.name}</td><td role="cell" data-label="Quantité">{quantity}</td>
-        <td role="cell" data-label="Total">{formatPrice(unitPrice * quantity, { ...market, currency })}</td>
+        <td role="cell" data-label="Pays">{market.name}</td>
+        <td role="cell" data-label="Quantité">{quantity}{adcombo?.gifts ? ` + ${adcombo.gifts} offert(s)` : ""}</td>
+        <td role="cell" data-label="Total">{formatPrice(unitPrice * quantity + (adcombo?.shipping ?? 0), { ...market, currency })}</td>
         <td role="cell" data-label="État"><span className="admin-order-status" data-status={status}>
           {adcombo && status === "SUBMITTED" ? (adcombo.queued ? "En file chez AdCombo" : "Transmise à AdCombo") : statusLabels[status]}
         </span>

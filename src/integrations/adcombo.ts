@@ -40,6 +40,7 @@ export type AdcomboSubmission =
 export type AdcomboOrder = {
   offerId: number; reference: string; name: string; phone: string; city: string;
   country: string; currency: string; price: number; quantity: number; ip: string;
+  shipping?: number; comment?: string;
   landingUrl: string; termsUrl: string; variantId?: string; attribution?: Attribution;
 };
 
@@ -67,13 +68,16 @@ export async function sendAdcomboOrder(key: string, order: AdcomboOrder, request
     return { outcome: "not-sent" };
   }
 
-  const price = (order.price / 10 ** currencyFractionDigits(order.currency)).toString();
+  const scale = 10 ** currencyFractionDigits(order.currency);
+  const price = (order.price / scale).toString();
   for (const [key, value] of Object.entries({
     name: order.name, city: order.city, country_code: order.country.toUpperCase(), currency: order.currency,
     price, quantity: String(order.quantity), ip: order.ip, ext_in_id: order.reference,
     base_url: order.landingUrl, policy_url: order.termsUrl,
   })) form.set(key, value);
   if (order.variantId) form.set("variant_id", order.variantId);
+  if (order.shipping !== undefined) form.set("shipment_price", String(order.shipping / scale));
+  if (order.comment) form.set("comment", order.comment);
   for (const field of attributionFields) {
     const value = order.attribution?.[field];
     if (value) form.set(field, value);

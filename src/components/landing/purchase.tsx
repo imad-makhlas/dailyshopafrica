@@ -1,8 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- Bundle miniatures use the supplier image's natural aspect ratio. */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./icons";
 import { closeOnBackdrop } from "./gallery";
-import { productName, purchaseSummary, type LandingProduct, type PublicPurchase, type Purchase } from "./types";
+import { productName, purchaseSummary, type BundleCheckout, type LandingProduct, type PublicPurchase, type Purchase } from "./types";
 import styles from "./landing.module.css";
 
 type Selection = { product: LandingProduct; purchase: Purchase };
@@ -86,7 +86,48 @@ export function StickyPurchaseBar({ product, purchase, buy, trigger, publicPurch
   </aside>;
 }
 
-export function CheckoutModal({ product, purchase, dialog }: Selection & { dialog: RefObject<HTMLDialogElement | null> }) {
+function BundleOrderForm({ product, purchase, checkout }: Selection & { checkout: BundleCheckout }) {
+  const [state, action, pending] = useActionState(checkout.submitAction, {});
+  const [contact, setContact] = useState({ name: "", phone: "", city: "" });
+  const [consent, setConsent] = useState(false);
+  const campaign = Object.entries(checkout.attribution);
+  const country = product.country.code;
+
+  return <>
+    <p className={styles.info}>
+      {product.copy.notice} <a href={`/${country}/privacy`} target="_blank" rel="noopener">{checkout.links.privacy}</a>
+      {" · "}<a href={`/${country}/terms`} target="_blank" rel="noopener">{checkout.links.terms}</a>
+    </p>
+    <form id="form" action={action}>
+      <input type="hidden" name="bundleQuantity" value={purchase.pack.quantity} />
+      <label>{checkout.fields.name}
+        <input name="name" required minLength={2} maxLength={100} autoComplete="name"
+          value={contact.name} onChange={event => setContact({ ...contact, name: event.target.value })} />
+      </label>
+      <label>{checkout.fields.phone}
+        <input name="phone" type="tel" required minLength={8} maxLength={20} autoComplete="tel"
+          value={contact.phone} onChange={event => setContact({ ...contact, phone: event.target.value })} />
+      </label>
+      <label>{checkout.fields.city}
+        <input name="city" required minLength={2} maxLength={100} autoComplete="address-level2"
+          value={contact.city} onChange={event => setContact({ ...contact, city: event.target.value })} />
+      </label>
+      {campaign.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
+      {campaign.length > 0 && <label className={styles.consent}>
+        <input type="checkbox" name="attributionConsent" checked={consent} onChange={event => setConsent(event.target.checked)} />
+        {checkout.consent}
+      </label>}
+      {state.message && <p role="alert" className={styles.error}>{state.message}</p>}
+      <button className={styles.buy} type="submit" disabled={pending}>
+        {pending ? checkout.pendingLabel : checkout.submitLabel}
+      </button>
+    </form>
+  </>;
+}
+
+export function CheckoutModal({ product, purchase, dialog, checkout }: Selection & {
+  dialog: RefObject<HTMLDialogElement | null>; checkout?: BundleCheckout;
+}) {
   const { copy } = product;
   const [done, setDone] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
@@ -128,18 +169,20 @@ export function CheckoutModal({ product, purchase, dialog }: Selection & { dialo
         <p>{copy.shipping}<b id="fee">{purchase.shipping}</b></p>
         <p>{copy.totalDue} <b data-total="">{purchase.total}</b></p>
       </div>
-      <p className={styles.info}>{copy.notice}</p>
-      <form id="form" method="dialog" autoComplete="off" onSubmit={event => {
-        event.preventDefault();
-        setDone(true);
-      }}>
-        {product.sampleFields.map(([label, value]) => <label key={label}>{label}<input readOnly value={value} /></label>)}
-        <button className={styles.buy} type="submit">{copy.simulate}</button>
-      </form>
+      {checkout ? <BundleOrderForm product={product} purchase={purchase} checkout={checkout} /> : <>
+        <p className={styles.info}>{copy.notice}</p>
+        <form id="form" method="dialog" autoComplete="off" onSubmit={event => {
+          event.preventDefault();
+          setDone(true);
+        }}>
+          {product.sampleFields.map(([label, value]) => <label key={label}>{label}<input readOnly value={value} /></label>)}
+          <button className={styles.buy} type="submit">{copy.simulate}</button>
+        </form>
+      </>}
     </div>
-    <div hidden={!done} id="done">
+    {!checkout && <div hidden={!done} id="done">
       <p id="done-msg">{done && result}</p><p>{copy.disclaimer}</p>
       <button className={styles.buy} ref={back} data-close="" onClick={close}>{copy.back}</button>
-    </div>
+    </div>}
   </dialog>;
 }

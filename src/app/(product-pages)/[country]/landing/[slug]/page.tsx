@@ -4,7 +4,7 @@ import { cache } from "react";
 import { MasterLanding } from "@/components/landing/master-landing";
 import { productName } from "@/components/landing/types";
 import { ProductPresentation } from "@/components/storefront/product-presentation";
-import { getCatalogLandingDesign, getLandingPreview } from "@/data/landing-products";
+import { getBundleLanding, getLandingProduct } from "@/data/landing-products";
 import { getCampaign, getListing, getPublishedCampaignSlug, requireMarket } from "@/data/storefront";
 import { readAttribution } from "@/domain/order";
 import { noIndex, publicMetadata } from "@/domain/seo";
@@ -14,14 +14,13 @@ export const viewport: Viewport = { viewportFit: "cover", themeColor: "#143f34" 
 
 const resolveLanding = cache(async (country: string, slug: string) => {
   const campaign = await getCampaign(country, slug);
-  if (campaign) return { kind: "catalog", ...campaign } as const;
-
-  const design = getCatalogLandingDesign(country, slug);
-  if (!design) notFound();
-  const listing = await getListing(country, slug);
-  if (listing) return { kind: "catalog", listing, design, campaign: undefined } as const;
-
-  const preview = getLandingPreview(country, slug);
+  const preview = getLandingProduct(country, slug);
+  if (!campaign && !preview) notFound();
+  const listing = campaign?.listing ?? await getListing(country, slug);
+  if (listing) {
+    const design = preview && listing.product.slug === slug ? getBundleLanding(await requireMarket(country), listing) : undefined;
+    return { kind: "catalog", listing, design, campaign: campaign?.campaign } as const;
+  }
   if (preview && await checkoutPreviewEnabled()) return { kind: "preview", preview } as const;
   notFound();
 });

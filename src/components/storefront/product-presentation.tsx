@@ -8,43 +8,66 @@ import { OrderForm } from "@/components/storefront/order-form";
 import { StructuredData } from "@/components/storefront/structured-data";
 import { buildCampaignLanding } from "@/data/campaign-landing";
 import { getProductSuggestions } from "@/data/storefront";
-import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
+import { getStorefrontLanguage } from "@/data/storefront-language";
 import type { Campaign, Listing } from "@/domain/catalog";
 import { currencyFractionDigits, formatOfferPrices, type Market } from "@/domain/markets";
 import type { Attribution } from "@/domain/order";
 import { siteOrigin } from "@/domain/seo";
 import { checkoutMode } from "@/integrations/checkout-mode";
+import { languageFromLocale, storefrontCopy } from "@/domain/storefront-copy";
+import { submitOrder } from "./order-actions";
 import { FavoriteButton } from "./mobile-favorites";
 import { getSupportCopy } from "./store-info";
 
-export type ProductLandingDesign = Pick<LandingProduct,
-  "title" | "variant" | "category" | "categoryIcon" | "description" | "shots" | "theme" | "benefits" | "ingredients" | "usage">;
-
 export async function ProductPresentation({ listing, market, campaign, path, attribution, design }: {
-  listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution; design?: ProductLandingDesign;
+  listing: Listing; market: Market; campaign?: Campaign; path: string; attribution: Attribution; design?: LandingProduct;
 }) {
   const { product, category, price } = listing;
-  const [suggestions, t, language, mode, support] = await Promise.all([
-    getProductSuggestions(market.code, product.slug, category.slug), getStorefrontCopy(), getStorefrontLanguage(),
-    checkoutMode(listing.offer), getSupportCopy(),
-  ]);
-  const catalogLanding = buildCampaignLanding({
+  const mode = await checkoutMode(listing.offer);
+  if (design && mode === "simulation") return <MasterLanding key={path} product={design} />;
+  const language = languageFromLocale(design?.locale) ?? await getStorefrontLanguage();
+  const t = storefrontCopy[language];
+  const landing = design ? {
+    ...design,
+    sampleFields: [],
+    copy: {
+      ...design.copy, notice: t.order.adcomboNote, simulate: "", complete: "", result: "", disclaimer: "",
+      footer: [`© ${new Date().getFullYear()} DailyShop Africa. ${t.copyright}`],
+    },
+  } : buildCampaignLanding({
     id: listing.offer.id, slug: product.slug, listing, market, config: campaign, demo: false, language,
   });
-  const landing = design ? { ...catalogLanding, ...design, photoTheme: undefined } : catalogLanding;
   if (mode !== "simulation" && /simul|d[ée]mo|essayer le formulaire/i.test(landing.copy.buy)) landing.copy.buy = t.product.order;
   const base = `/${market.code}`;
   const prices = formatOfferPrices(listing, market);
   const images = landing.shots.filter(({ kind }) => kind !== "VIDEO").map(({ src }) => new URL(src, siteOrigin).href);
   const url = new URL(path, siteOrigin).href;
 
-  return <>
-    {mode && mode !== "simulation" && <StructuredData data={{
+  const structuredData = mode && mode !== "simulation" && <StructuredData data={{
       "@context": "https://schema.org", "@type": "Product",
       name: productName(landing), description: landing.description, url, category: category.name,
       ...(images.length ? { image: images } : {}),
       offers: { "@type": "Offer", url, price: price / 10 ** currencyFractionDigits(market.currency), priceCurrency: market.currency },
-    }} />}
+    }} />;
+  if (design && mode === "adcombo") {
+    return <>
+      {structuredData}
+      <MasterLanding key={path} product={landing} bundleCheckout={{
+        submitAction: submitOrder.bind(null, market.code, product.slug, randomUUID(), mode, price, path),
+        attribution,
+        consent: t.order.deliveryConsent,
+        submitLabel: t.order.sendOrder,
+        pendingLabel: t.order.pending,
+        fields: design.checkoutFields ?? { name: t.order.name, phone: t.order.phone, city: t.order.city },
+        links: { help: t.helpAndContact, privacy: t.privacy, terms: t.terms },
+      }} />
+    </>;
+  }
+  const [suggestions, support] = await Promise.all([
+    getProductSuggestions(market.code, product.slug, category.slug), getSupportCopy(),
+  ]);
+  return <>
+    {structuredData}
     <MasterLanding key={path} product={landing} publicPurchase={{
       href: mode ? "#commande" : undefined,
       unavailable: t.order.notOrderable,

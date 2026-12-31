@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { adcomboCustomerIp, fetchAdcomboStatuses, sendAdcomboOrder, type AdcomboOrder } from "../src/integrations/adcombo";
+import { resolveBundleOrder } from "../src/data/landing-products";
+import type { Listing } from "../src/domain/catalog";
+import { currencyFractionDigits } from "../src/domain/markets";
 
 const order: AdcomboOrder = {
   offerId: 12345, reference: "internal-reference", name: "Client test", phone: "+33 6 12 34 56 78",
@@ -9,6 +12,45 @@ const order: AdcomboOrder = {
   variantId: "SKU-1", attribution: { click_id: "test-click", utm_campaign: "test-campaign" },
 };
 const key = "test-api-key";
+
+test("Glowy Care bills paid units and sends the selected gifts and shipping to AdCombo", async () => {
+  const market = { code: "co", currency: "COP", locale: "es-CO", name: "Colombia", delivery: "" };
+  const scale = 10 ** currencyFractionDigits(market.currency);
+  const listing: Listing = {
+    product: { name: "Glowy Care", slug: "glowy-care-serum", categorySlug: "beauty", description: "", media: [], features: [] },
+    category: { slug: "beauty", name: "Beauty", image: "" },
+    offer: { id: "CO-001", provider: "ADCOMBO", externalId: "40542", adcomboApi: true },
+    price: 169000 * scale, popular: false, isNew: false,
+  };
+  for (const [units, paid, shipping, total] of [
+    [1, 1, 40000, 209000], [3, 2, 0, 338000], [5, 3, 0, 507000], [7, 4, 0, 676000], [9, 5, 0, 845000],
+  ]) {
+    const pack = resolveBundleOrder(market, listing, String(units));
+    assert.ok(pack);
+    assert.equal(pack.paid, paid);
+    assert.equal(pack.gifts, units - paid);
+    assert.equal(pack.shipping, shipping * scale);
+    assert.equal(pack.paid * listing.price + pack.shipping, total * scale);
+    const result = await sendAdcomboOrder(key, {
+      ...order, offerId: 40542, country: market.code, currency: market.currency, price: listing.price,
+      quantity: pack.paid, shipping: pack.shipping, comment: pack.description,
+    }, async (url, options) => {
+      if (String(url).endsWith("/order/check_for_duplicate/")) return Response.json({ is_duplicate: false });
+      assert.ok(options?.body instanceof URLSearchParams);
+      assert.equal(options.body.get("price"), "169000");
+      assert.equal(options.body.get("quantity"), String(paid));
+      assert.equal(options.body.get("shipment_price"), String(shipping));
+      assert.ok(options.body.get("comment")?.includes(`${units} frasco`));
+      return Response.json({ code: "ok", order_id: 1, is_double: false });
+    });
+    assert.equal(result.outcome, "submitted");
+  }
+  for (const invalid of [null, "", "-1", "2", "11", "3.0"]) {
+    assert.equal(resolveBundleOrder(market, listing, invalid), undefined);
+  }
+  assert.equal(resolveBundleOrder(market, { ...listing, price: 123 }, "1"), undefined);
+  assert.equal(resolveBundleOrder(market, { ...listing, offer: { ...listing.offer, externalId: "1" } }, "1"), undefined);
+});
 
 test("checks duplicates and sends the authorized offer details without credentials or customer fields in the URL", async () => {
   const request: typeof fetch = async (url, options) => {

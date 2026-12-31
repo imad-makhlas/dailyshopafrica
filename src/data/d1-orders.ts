@@ -17,10 +17,12 @@ type NewDelivery = { fullName: string; phone: string; city: string; address: str
 
 type AdcomboDetails = {
   provider: "ADCOMBO"; landingPath?: string; queued?: boolean; warnings?: AdcomboWarning[];
+  gifts?: number; shipping?: number;
   status?: string; buyout?: string; payout?: number; currency?: string; checkedAt?: string;
 };
 
-export async function claimAdcomboOrder(reference: string, order: NewOrder, landingPath: string) {
+export async function claimAdcomboOrder(reference: string, order: NewOrder, landingPath: string,
+  pack?: { gifts: number; shipping: number }) {
   const db = getD1();
   const { offerId, unitPrice, currency, quantity, attribution } = order;
   const [claim, current] = await db.batch<{ offerId: string; reference?: string; provider?: string }>([
@@ -29,7 +31,7 @@ export async function claimAdcomboOrder(reference: string, order: NewOrder, land
       SELECT ?, id, 'ADCOMBO_SENDING', ?, ?, ?, ?, ?, ? FROM offers WHERE id = ?
       ON CONFLICT(reference) DO NOTHING RETURNING reference
     `).bind(reference, unitPrice, currency, quantity, attribution ? JSON.stringify(attribution) : null, new Date().toISOString(),
-      JSON.stringify({ provider: "ADCOMBO", landingPath } satisfies AdcomboDetails), offerId),
+      JSON.stringify({ provider: "ADCOMBO", landingPath, gifts: pack?.gifts, shipping: pack?.shipping } satisfies AdcomboDetails), offerId),
     db.prepare(`
       SELECT offerId, json_extract(affiliateDetails, '$.provider') AS provider FROM orders WHERE reference = ?
     `).bind(reference),

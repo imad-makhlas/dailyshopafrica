@@ -7,7 +7,7 @@ import { samplePhotoColor } from "@/lib/photo-color";
 import { ProductGallery } from "./gallery";
 import { LandingIcons, Icon } from "./icons";
 import { BundleSelector, ShippingSummary, StickyPurchaseBar, CheckoutModal, PurchaseAction } from "./purchase";
-import { purchaseSummary, type Entry, type Heading, type LandingProduct, type PublicPurchase, type Purchase, type Story } from "./types";
+import { purchaseSummary, type BundleCheckout, type Entry, type FooterLinks, type Heading, type LandingProduct, type PublicPurchase, type Purchase, type Story } from "./types";
 import styles from "./landing.module.css";
 import { landingPalette } from "./theme";
 
@@ -152,16 +152,16 @@ export function ProductFAQ({ faq }: { faq: NonNullable<LandingProduct["faq"]> })
   </section>;
 }
 
-export function LandingFooter({ product, publicPurchase }: ProductProps & { publicPurchase?: PublicPurchase }) {
-  if (publicPurchase) return <footer className={styles.publicFooter}><div className={`${styles.wrap} ${styles.footerRow}`}>
+export function LandingFooter({ product, links, helpHref }: ProductProps & { links?: FooterLinks; helpHref: string }) {
+  if (links) return <footer className={styles.publicFooter}><div className={`${styles.wrap} ${styles.footerRow}`}>
     <div className={styles.footerBrand}>
       <Logo />
       {product.copy.footer.map(text => <p key={text}>{text}</p>)}
     </div>
     <div className={styles.legalLinks}>
-      <a href="#product-help">{publicPurchase.help}</a>
-      <Link href="/info/privacy">{publicPurchase.privacy}</Link>
-      <Link href="/info/terms">{publicPurchase.terms}</Link>
+      <a href={helpHref}>{links.help}</a>
+      <Link href="/info/privacy">{links.privacy}</Link>
+      <Link href="/info/terms">{links.terms}</Link>
     </div>
   </div></footer>;
 
@@ -171,8 +171,8 @@ export function LandingFooter({ product, publicPurchase }: ProductProps & { publ
   </div></footer>;
 }
 
-export function MasterLanding({ product, publicPurchase, galleryExtras, order, supportingContent }: ProductProps & {
-  publicPurchase?: PublicPurchase; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
+export function MasterLanding({ product, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent }: ProductProps & {
+  publicPurchase?: PublicPurchase; bundleCheckout?: BundleCheckout; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(0);
   const [photoColor, setPhotoColor] = useState<string>();
@@ -219,9 +219,9 @@ export function MasterLanding({ product, publicPurchase, galleryExtras, order, s
       {product.faq && <ProductFAQ faq={product.faq} />}
       {supportingContent && <div className={`${styles.wrap} ${styles.storeSection}`}>{supportingContent}</div>}
     </main>
-    <LandingFooter product={product} publicPurchase={publicPurchase} />
+    <LandingFooter product={product} links={product.footerLinks ?? publicPurchase} helpHref={supportingContent ? "#product-help" : "/help"} />
     {(!publicPurchase || publicPurchase.href) &&
       <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} publicPurchase={publicPurchase} />}
-    {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} />}
+    {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} checkout={bundleCheckout} />}
   </div>;
 }

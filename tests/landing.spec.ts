@@ -131,7 +131,7 @@ test.describe("DailyShop campaign preview", () => {
     await page.locator("#questions summary").last().click();
     await expect(page.locator("#questions details[open] p")).toContainText("$338.000 COP");
     await expect(page.locator("#formula details[open]")).toHaveCount(1);
-    await page.locator("footer a").click();
+    await page.locator("footer a[href='#inicio']").click();
     await expect(page).toHaveURL(/#inicio$/);
     for (const width of [360, 380, 390, 430, 768, 850, 851, 1050, 1051, 1440]) {
       await page.setViewportSize({ width, height: 900 });
