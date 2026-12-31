@@ -29,13 +29,13 @@ export async function ProductPageHeader({ market }: { market: Market }) {
   </header>;
 }
 
-export async function ProductPageFooter({ market }: { market: Market }) {
+export async function ProductPageFooter() {
   const t = await getStorefrontCopy();
   return <footer className="product-page-footer">
     <div className="product-page-shell product-footer-inner">
       <small>© {new Date().getFullYear()} DailyShop Africa. {t.copyright}</small>
-      <Link href={`/${market.code}/privacy`}>{t.privacy}</Link>
-      <Link href={`/${market.code}/terms`}>{t.terms}</Link>
+      <Link href="/info/privacy">{t.privacy}</Link>
+      <Link href="/info/terms">{t.terms}</Link>
     </div>
   </footer>;
 }
@@ -69,10 +69,9 @@ export async function StoreHeader({ market, categories = [], search }: {
   </header>;
 }
 
-export async function StoreFooter({ market, markets = [] }: { market?: Market; markets?: Market[] }) {
-  const [t, language, categories] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage(), getMarketCategories(market?.code)]);
+export async function StoreFooter({ market }: { market?: Market }) {
+  const [t, categories] = await Promise.all([getStorefrontCopy(), getMarketCategories(market?.code)]);
   const base = market ? `/${market.code}` : "";
-  const footerMarkets = market ? [market] : markets;
   return <>
     <StoreTabs copy={t.mobileHome} label={t.navigation} home={t.home} base={base} />
     <footer className="site-footer">
@@ -85,19 +84,13 @@ export async function StoreFooter({ market, markets = [] }: { market?: Market; m
             {categories.slice(0, 3).map(({ slug, name }) => <Link key={slug} href={market ? `${base}/categories/${slug}` : `/products?category=${encodeURIComponent(slug)}`}>{name}</Link>)}
           </FooterGroup>
           <FooterGroup id="service-client" title={t.customerService}>
-            {footerMarkets.map((entry) => <div className="footer-market-links" key={entry.code}>
-              {footerMarkets.length > 1 && <p><MarketFlag code={entry.code} />{marketNameInLanguage(entry, language)}</p>}
-              <Link href={`/${entry.code}/support`}>{t.help}</Link>
-              <Link href={`/${entry.code}/contact`}>{t.contact}</Link>
-            </div>)}
+            <Link href="/help">{t.help}</Link>
+            <Link href="/info/contact">{t.contact}</Link>
           </FooterGroup>
-          {footerMarkets.length > 0 && <FooterGroup title={t.information}>
-            {footerMarkets.map((entry) => <div className="footer-market-links" key={entry.code}>
-              {footerMarkets.length > 1 && <p><MarketFlag code={entry.code} />{marketNameInLanguage(entry, language)}</p>}
-              <Link href={`/${entry.code}/privacy`}>{t.privacy}</Link>
-              <Link href={`/${entry.code}/terms`}>{t.terms}</Link>
-            </div>)}
-          </FooterGroup>}
+          <FooterGroup title={t.information}>
+            <Link href="/info/privacy">{t.privacy}</Link>
+            <Link href="/info/terms">{t.terms}</Link>
+          </FooterGroup>
         </div>
         <div className="footer-bottom"><small>© {new Date().getFullYear()} DailyShop Africa. {t.copyright}</small></div>
       </div>

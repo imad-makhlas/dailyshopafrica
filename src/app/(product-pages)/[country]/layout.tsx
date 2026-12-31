@@ -7,6 +7,6 @@ export default async function ProductLayout({ children, params }: LayoutProps<"/
   return <>
     <ProductPageHeader market={market} />
     <main id="contenu">{children}</main>
-    <ProductPageFooter market={market} />
+    <ProductPageFooter />
   </>;
 }

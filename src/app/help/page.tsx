@@ -63,6 +63,6 @@ export default async function Help() {
         </div>
       </details>)}
     </main>
-    <StoreFooter markets={markets} />
+    <StoreFooter />
   </>;
 }

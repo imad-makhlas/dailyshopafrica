@@ -35,6 +35,6 @@ export default async function Catalog({ searchParams }: PageProps<"/products">) 
     <main id="contenu">
       <CatalogView markets={markets} categories={categories} search={search} />
     </main>
-    <StoreFooter markets={markets} />
+    <StoreFooter />
   </>;
 }

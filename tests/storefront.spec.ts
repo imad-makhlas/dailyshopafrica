@@ -98,7 +98,7 @@ test("header preferences select the market and remember the storefront language"
   await expect(footer.getByRole("link", { name: "Privacy" })).toBeHidden();
   await footer.getByRole("button", { name: "Information" }).click();
   await footer.getByRole("link", { name: "Privacy" }).click();
-  await expect(page).toHaveURL(/\/ci\/privacy$/);
+  await expect(page).toHaveURL(/\/info\/privacy$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   await header.getByLabel("Language, English").click();
   await header.getByRole("button", { name: "Español" }).click();

@@ -42,6 +42,6 @@ export default async function Index({ searchParams }: PageProps<"/">) {
       </div>
       <MobileStoreHome categories={categories} selection={selection} />
     </main>
-    <StoreFooter markets={markets} />
+    <StoreFooter />
   </>;
 }

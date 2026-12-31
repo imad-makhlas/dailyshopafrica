@@ -15,6 +15,6 @@ export default async function Favorites({ searchParams }: PageProps<"/favorites"
     <main id="contenu">
       <CatalogView markets={markets} categories={categories} search={search} savedOnly />
     </main>
-    <StoreFooter markets={markets} />
+    <StoreFooter />
   </>;
 }

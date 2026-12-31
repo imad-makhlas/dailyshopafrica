@@ -70,6 +70,18 @@ test("market languages follow the visitor across the storefront and respect an e
     await page.locator(".header-nav").getByRole("link", { name: "Favoritos" }).click();
     await expect(page.getByRole("heading", { name: "Mis favoritos", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    const footer = page.getByRole("contentinfo");
+    const service = footer.getByRole("navigation", { name: "Atención al cliente", exact: true });
+    await expect(service.getByRole("link")).toHaveCount(2);
+    await expect(service.getByRole("link", { name: "Ayuda y envíos" })).toHaveAttribute("href", "/help");
+    await expect(service.getByRole("link", { name: "Contacto" })).toHaveAttribute("href", "/info/contact");
+    const information = footer.getByRole("navigation", { name: "Información", exact: true });
+    await expect(information.getByRole("link")).toHaveCount(2);
+    await expect(information.getByRole("link", { name: "Privacidad" })).toHaveAttribute("href", "/info/privacy");
+    await expect(information.getByRole("link", { name: "Términos y condiciones" })).toHaveAttribute("href", "/info/terms");
+    await information.getByRole("link", { name: "Privacidad" }).click();
+    await expect(page).toHaveURL("/info/privacy");
+    await expect(page.getByRole("heading", { name: "Privacidad", exact: true })).toBeVisible();
     await page.goto("/gb/products");
     await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
     await page.goto("/ci/products");
