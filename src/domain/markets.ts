@@ -22,12 +22,18 @@ export const upcomingMarkets = [
 ] as const;
 
 export const marketCountryHeader = "x-dailyshop-country";
-let spanishRegionNames: Intl.DisplayNames | undefined;
+const regionNames = new Map<StorefrontLanguage, Intl.DisplayNames>();
+const ivoryCoastNames = { fr: "Côte d’Ivoire", en: "Ivory Coast", es: "Costa de Marfil" };
 
 export function marketNameInLanguage({ code, name }: Pick<Market, "code" | "name">, language: StorefrontLanguage) {
-  if (language !== "es" || !/^[a-z]{2}$/.test(code)) return name;
-  spanishRegionNames ??= new Intl.DisplayNames("es", { type: "region", fallback: "none" });
-  return spanishRegionNames.of(code.toUpperCase()) ?? name;
+  if (!/^[a-z]{2}$/.test(code)) return name;
+  if (code === "ci") return ivoryCoastNames[language];
+  let displayNames = regionNames.get(language);
+  if (!displayNames) {
+    displayNames = new Intl.DisplayNames(language, { type: "region", fallback: "none" });
+    regionNames.set(language, displayNames);
+  }
+  return displayNames.of(code.toUpperCase()) ?? name;
 }
 
 export function marketHomePath(code?: string) {

@@ -87,12 +87,12 @@ test("header preferences select the market and remember the storefront language"
   await expect(marketBar).toBeHidden();
 
   await header.getByLabel("Country, All countries").click();
-  await header.getByRole("link", { name: "Côte d’Ivoire" }).click();
+  await header.getByRole("link", { name: "Ivory Coast", exact: true }).click();
   await expect(page).toHaveURL(/\/ci\/products$/);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Catalog");
   await expect(marketBar).toBeHidden();
-  await expect(header.getByLabel("Country, Côte d’Ivoire")).toBeVisible();
+  await expect(header.getByLabel("Country, Ivory Coast")).toBeVisible();
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("DailyShop Africa. All rights reserved.");
   await expect(footer.getByRole("link", { name: "Privacy" })).toBeHidden();
@@ -101,8 +101,13 @@ test("header preferences select the market and remember the storefront language"
   await expect(page).toHaveURL(/\/ci\/privacy$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
   await header.getByLabel("Language, English").click();
+  await header.getByRole("button", { name: "Español" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacidad");
+  await expect(header.getByLabel("País, Costa de Marfil")).toBeVisible();
+  await header.getByLabel("Idioma, Español").click();
   await header.getByRole("button", { name: "Français" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confidentialité");
+  await expect(header.getByLabel("Pays, Côte d’Ivoire")).toBeVisible();
   await expect(footer).toContainText("DailyShop Africa. Tous droits réservés.");
 });
 
