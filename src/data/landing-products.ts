@@ -1,5 +1,6 @@
 import "server-only";
 import type { LandingProduct } from "@/components/landing/types";
+import type { ProductLandingDesign } from "@/components/storefront/product-presentation";
 
 const assets = "/landing/dailyshop-v2";
 const glowyCare: LandingProduct = {
@@ -91,8 +92,8 @@ const glowyCare: LandingProduct = {
     disclaimer: "Esta es una demostración. No se envió ningún pedido ni se guardaron datos personales.",
     back: "Volver al producto",
     footer: [
-      "DailyShop puede recibir una comisión por los pedidos realizados a través de esta página.",
-      "Prototipo privado · Imágenes ilustrativas · Sin pedidos reales",
+      "Cuidado personal en Colombia.",
+      `© ${new Date().getFullYear()} DailyShop Africa. Todos los derechos reservados.`,
     ],
   },
 };
@@ -102,4 +103,11 @@ const previews: readonly LandingProduct[] = [glowyCare];
 
 export function getLandingPreview(country: string, slug: string) {
   return previews.find(product => product.country.code === country && product.slug === slug);
+}
+
+export function getCatalogLandingDesign(country: string, slug: string): ProductLandingDesign | undefined {
+  const preview = getLandingPreview(country, slug);
+  if (!preview) return;
+  const { title, variant, category, categoryIcon, description, shots, theme, benefits, ingredients, usage } = preview;
+  return { title, variant, category, categoryIcon, description, shots, theme, benefits, ingredients, usage };
 }

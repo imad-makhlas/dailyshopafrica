@@ -397,7 +397,7 @@ test("previous prices are optional and mobile checkout uses the current price", 
     await save.click();
     await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
     await page.goto("/ci/landing/casque-studio");
-    await expect(page.locator(".detail-price")).toHaveText(display(price));
+    await expect(page.locator(".detail-price")).toContainText(display(price));
     await expect(page.locator(".detail-price s")).toHaveCount(0);
   } finally {
     const previous = original.previousPrice === null ? "NULL" : Number(original.previousPrice);
@@ -543,7 +543,7 @@ test("D1 powers catalog search, authorized edits and campaign publishing", async
   const image = await page.request.get(photo);
   expect(image.ok()).toBe(true);
   expect(image.headers()["content-type"]).toBe("image/webp");
-  await expect(page.locator('article[data-layout="STANDARD"]')).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("#inicio #main-pic")).toBeVisible();
 
   const campaignSlug = `studio-${randomUUID().slice(0, 8)}`;
   await page.goto("/admin?section=campaigns");
@@ -558,30 +558,30 @@ test("D1 powers catalog search, authorized edits and campaign publishing", async
   await page.getByLabel("Fond", { exact: true }).fill("#ead9cf");
   await page.getByLabel("Publiée", { exact: true }).check();
   await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+  await expect(page.getByRole("link", { name: "Voir la page publiée" })).toHaveAttribute("href", `/ci/landing/${campaignSlug}`);
   await page.goto(`/ci/landing/${campaignSlug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Un angle de campagne inédit");
   await expect(page.getByText("Ce produit ne peut pas être commandé en ligne pour le moment.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Découvrir l’offre Studio" })).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
   await expect(page.getByText("Présentation spécifique")).toBeVisible();
-  const campaignArticle = page.locator("article[data-layout]");
+  const campaignArticle = page.locator("#inicio");
   await expect(campaignArticle).toHaveCSS("background-color", "rgb(234, 217, 207)");
   const [{ results: [{ color }] }] = executeLocalD1(`SELECT json_extract(config, '$.media[0].photoColor') AS color FROM campaigns WHERE slug = '${campaignSlug}'`);
   expect(color).toMatch(/^#[a-f0-9]{6}$/i);
   const button = productPalette("tech", color).button;
-  await expect(campaignArticle).toHaveCSS("--product-button", button);
+  await expect(campaignArticle).toHaveCSS("--button", button);
 
   executeLocalD1(`UPDATE campaigns SET config = json_remove(config, '$.media[0].photoColor') WHERE slug = '${campaignSlug}'`);
   await page.reload();
   await expect.poll(async () => {
-    const sampled = await campaignArticle.evaluate((article) => getComputedStyle(article).getPropertyValue("--product-button").trim());
+    const sampled = await campaignArticle.evaluate((article) => getComputedStyle(article).getPropertyValue("--button").trim());
     const deltas = [1, 3, 5].map((index) => Math.abs(parseInt(sampled.slice(index, index + 2), 16) - parseInt(button.slice(index, index + 2), 16)));
     return Math.max(...deltas);
   }).toBeLessThanOrEqual(8);
   await expect(campaignArticle).toHaveCSS("background-color", "rgb(234, 217, 207)");
   await page.goto("/ci/landing/casque-studio");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faites place à votre musique.");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://dailyshopafrica.store/ci/landing/casque-studio");
   const sitemap = await page.request.get("/sitemap.xml");
   expect(sitemap.ok()).toBe(true);
@@ -594,7 +594,7 @@ test("D1 powers catalog search, authorized edits and campaign publishing", async
   await expect(page.getByText("1 produit", { exact: true })).toBeVisible();
   await page.goto("/ci/products/casque-studio?utm_source=integration");
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio\?utm_source=integration$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faites place à votre musique.");
 
   await page.goto("/admin?section=orders");
   await page.getByRole("button", { name: "Se déconnecter" }).click();

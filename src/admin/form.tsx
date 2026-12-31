@@ -124,8 +124,9 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
     <input type="hidden" name="section" value={section} />
     {recordId && <input type="hidden" name="recordId" value={recordId} />}
     {isPreview && <p className="muted admin-field-wide">
-      La V2 s’ouvre depuis l’administration après enregistrement. La commande utilise des données fictives.
-      Le premier pack reprend le tarif de l’offre. Saisissez les montants en unité minimale, comme dans Offres &amp; tarifs.
+      Utilisez l’aperçu privé pour vérifier la page. Cochez « Publiée » pour afficher la V2 aux visiteurs.
+      La page publique affiche le prix de l’offre et utilise le parcours de commande existant. Les packs et frais de
+      démonstration servent à l’aperçu privé. Saisissez leurs montants en unité minimale.
     </p>}
     {groups.map(({ label, names }) => <fieldset key={label} className="admin-form-group admin-field-wide">
       <legend>{label}</legend>

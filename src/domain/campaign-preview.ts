@@ -5,8 +5,9 @@ const entry = z.tuple([text, z.string().trim().min(1).max(800)]);
 const amount = z.number().int().min(0).max(100_000_000);
 
 export const campaignPreviewSchema = z.object({
+  published: z.boolean().optional(),
   shipping: amount,
-  payment: text,
+  payment: z.string().trim().max(90),
   bundles: z.array(z.object({
     quantity: z.number().int().min(2).max(99),
     price: amount.min(1),
@@ -16,7 +17,7 @@ export const campaignPreviewSchema = z.object({
   specifications: z.array(entry).max(10),
   usage: z.array(entry).max(10),
   faq: z.array(entry).max(10),
-  sampleFields: z.array(z.tuple([text, text])).min(1).max(8),
+  sampleFields: z.array(z.tuple([text, text])).max(8),
 });
 
 export type CampaignPreview = z.infer<typeof campaignPreviewSchema>;
@@ -34,7 +35,7 @@ export function readCampaignPreviewFields(data: FormData) {
   });
   return campaignPreviewSchema.safeParse({
     shipping: number(String(data.get("previewShipping") ?? "0").trim()),
-    payment: data.get("previewPayment"),
+    payment: data.get("previewPayment") ?? "",
     bundles,
     ingredients: pairs("previewIngredients"),
     specifications: pairs("previewSpecifications"),

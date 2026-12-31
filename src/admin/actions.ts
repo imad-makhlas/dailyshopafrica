@@ -158,7 +158,8 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         }
         const parsed = campaignSchema.safeParse({
           ...data.data, layout: isPreview ? "EDITORIAL" : data.data.layout,
-          preview: preview?.data, theme, details: details || undefined, benefits: lines(benefits),
+          preview: preview?.data && { ...preview.data, published },
+          theme, details: details || undefined, benefits: lines(benefits),
         });
         if (!parsed.success) return { message: "Vérifiez les couleurs hexadécimales et les détails de la campagne." };
         const result = await saveCatalogMedia(campaignMedia, formData);
@@ -171,7 +172,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         if (video) media.push({ src: video, alt: title, kind: "VIDEO" });
         const config = { ...parsed.data, media };
         const campaignId = recordId ?? randomUUID();
-        if (!(await db.saveCampaign(campaignId, offerId, slug, config, published && !isPreview, Boolean(recordId)))) {
+        if (!(await db.saveCampaign(campaignId, offerId, slug, config, published, Boolean(recordId)))) {
           return { message: "L’offre est introuvable ou ce slug est déjà utilisé dans ce pays." };
         }
         savedMedia = result.paths;

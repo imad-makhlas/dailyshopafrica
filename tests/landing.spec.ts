@@ -13,6 +13,7 @@ test.describe("DailyShop campaign preview", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Glowy Care Serum");
     await expect(page.locator("header")).toHaveCount(1);
     await expect(page.locator("footer")).toHaveCount(1);
+    await expect(page.locator("footer")).toContainText("Todos los derechos reservados.");
   });
 
   test("calculates every bundle once, preserves selection and only simulates checkout", async ({ page }) => {

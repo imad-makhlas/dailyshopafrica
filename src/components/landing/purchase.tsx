@@ -1,11 +1,20 @@
 /* eslint-disable @next/next/no-img-element -- Bundle miniatures use the supplier image's natural aspect ratio. */
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./icons";
 import { closeOnBackdrop } from "./gallery";
-import { productName, purchaseSummary, type LandingProduct, type Purchase } from "./types";
+import { productName, purchaseSummary, type LandingProduct, type PublicPurchase, type Purchase } from "./types";
 import styles from "./landing.module.css";
 
 type Selection = { product: LandingProduct; purchase: Purchase };
+
+export function PurchaseAction({ className, label, href, buy, trigger, children }: {
+  className: string; label?: string; href?: string; buy: () => void;
+  trigger?: (element: HTMLElement | null) => void; children: ReactNode;
+}) {
+  return href
+    ? <a className={className} aria-label={label} href={href} data-buy="" ref={trigger}>{children}</a>
+    : <button className={className} aria-label={label} data-buy="" onClick={buy} ref={trigger}>{children}</button>;
+}
 
 export function BundleSelector({ product, purchase, onChoose }: Selection & { onChoose: (index: number) => void }) {
   const { copy, bundles, currency } = product;
@@ -20,7 +29,7 @@ export function BundleSelector({ product, purchase, onChoose }: Selection & { on
         return <label className={styles.pack} key={pack.label} hidden={!expanded && index >= 2 && !selected}>
           <input type="radio" name="pack" value={index} checked={selected} onChange={() => onChoose(index)} />
           <span className={styles.mini}>
-            {Array.from({ length: product.packPhoto ? 1 : Math.min(pack.quantity, 3) }, (_, i) =>
+            {product.packImage && Array.from({ length: product.packPhoto ? 1 : Math.min(pack.quantity, 3) }, (_, i) =>
               <img key={i} src={product.packImage} alt="" className={product.packPhoto ? styles.packPhoto : undefined} />)}
           </span>
           <span><b>{pack.label}</b>{pack.subtitle && <small>{pack.subtitle}</small>}</span>
@@ -44,21 +53,36 @@ export function ShippingSummary({ product, purchase }: Selection) {
   </div>;
 }
 
-export function StickyPurchaseBar({ product, purchase, buy, trigger }: Selection & {
-  buy: () => void; trigger: RefObject<HTMLButtonElement | null>;
+export function StickyPurchaseBar({ product, purchase, buy, trigger, publicPurchase }: Selection & {
+  buy: () => void; trigger: RefObject<HTMLElement | null>; publicPurchase?: PublicPurchase;
 }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!trigger.current || !window.IntersectionObserver) return;
-    const observer = new IntersectionObserver(([entry]) => setHidden(entry.isIntersecting), {
+    const visible = new Set<Element>();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      setHidden(visible.size > 0);
+    }, {
       rootMargin: "0px 0px -65px 0px",
     });
     observer.observe(trigger.current);
+    const order = publicPurchase?.href === "#commande" ? document.getElementById("commande") : undefined;
+    if (order) observer.observe(order);
     return () => observer.disconnect();
-  }, [trigger]);
+  }, [trigger, publicPurchase?.href]);
   return <aside id="sticky" className={styles.mobile} hidden={hidden}>
-    <div><small>{product.copy.totalWithShipping}</small><strong data-total="">{purchase.total}</strong></div>
-    <button className={styles.buy} data-buy="" onClick={buy}><Icon name="bag" />{product.copy.buy}</button>
+    <div><small>{publicPurchase ? publicPurchase.perUnit : product.copy.totalWithShipping}</small>
+      <strong className={publicPurchase ? styles.stickyPrice : undefined} data-total="">
+        {publicPurchase ? purchase.price : purchase.total}
+      </strong>
+    </div>
+    <PurchaseAction className={styles.buy} href={publicPurchase?.href} buy={buy} label={publicPurchase ? product.copy.review : undefined}>
+      <Icon name="bag" />{product.copy.buy}
+    </PurchaseAction>
   </aside>;
 }
 
@@ -92,7 +116,7 @@ export function CheckoutModal({ product, purchase, dialog }: Selection & { dialo
     <h2 id="dialog-title">{done ? copy.complete : copy.order}</h2>
     <div id="review" hidden={done}>
       <div className={styles.line}>
-        <img src={product.shots[0].src} alt="" />
+        {product.shots[0] && <img src={product.shots[0].src} alt="" />}
         <div>
           <strong id="orderName">{productName(product)}</strong>
           <p id="count">{purchase.pack.contents}</p>

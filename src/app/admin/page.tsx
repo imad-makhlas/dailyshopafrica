@@ -224,10 +224,13 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
             <div className="admin-panel-heading"><h3>{selected?.label ?? newRecordTitles[section as AdminSection]}</h3></div>
             <AdminForm key={`${section}:${id}`} section={section} recordId={selected?.value} fields={editor.fields}
               countryOptions={editor.countryOptions} />
-            {editor.previewHref && <div className="px-6 pb-6">
+            {editor.previewHref && <div className="flex flex-wrap gap-3 px-6 pb-6">
               <Link className={buttonClass("outline")} href={editor.previewHref} target="_blank" rel="noopener">
                 <ExternalLink size={16} aria-hidden /> Prévisualiser la landing V2
               </Link>
+              {editor.publicHref && <Link className={buttonClass("outline")} href={editor.publicHref} target="_blank" rel="noopener">
+                <ExternalLink size={16} aria-hidden /> Voir la page publiée
+              </Link>}
             </div>}
             {section === "products" && selected && <ProductDelete key={selected.value} slug={selected.value} name={selected.label} />}
           </section>

@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ProductPresentation } from "@/components/storefront/product-presentation";
 import { getListing, getPublishedCampaignSlug, requireMarket } from "@/data/storefront";
 import { readAttribution } from "@/domain/order";
 import { publicMetadata } from "@/domain/seo";
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#143f34" };
 
 export async function generateMetadata({ params }: PageProps<"/[country]/products/[slug]">): Promise<Metadata> {
   const { country, slug } = await params;

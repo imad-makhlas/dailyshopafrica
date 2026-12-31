@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MasterLanding } from "@/components/landing/master-landing";
 import { productName } from "@/components/landing/types";
-import { getAdminCampaignPreview } from "@/data/admin-campaign-preview";
+import { getAdminCampaignPreview } from "@/data/campaign-landing";
 
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#143f34" };
 

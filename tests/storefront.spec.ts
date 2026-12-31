@@ -244,16 +244,16 @@ test("mobile storefront fits the viewport and navigates to a product", async ({ 
   await expect(page).toHaveURL(/\/products$/);
   await page.getByRole("link", { name: /Casque sans fil Studio/ }).click();
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Faites place à votre musique.");
   await expect(page.getByRole("link", { name: "Essayer le formulaire" })).toBeVisible();
 });
 
-test("distinct campaign layouts share validated mock checkout", async ({ page }) => {
+test("campaigns use the V2 layout and share validated mock checkout", async ({ page }) => {
   await page.goto("/ci/landing/lampe-aura", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".campaign-editorial")).toBeVisible();
+  await expect(page.locator("#inicio #photo")).toBeVisible();
   await page.goto("/ci/products/casque-studio?utm_source=demo&utm_campaign=studio");
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio\?utm_source=demo&utm_campaign=studio$/);
-  await expect(page.locator(".campaign-feature")).toBeVisible();
+  await expect(page.locator("#inicio #photo")).toBeVisible();
   // Exercise the interactive checkout once the campaign form is ready.
   const quantity = page.getByLabel("Quantité");
   await quantity.fill("2");
@@ -273,20 +273,20 @@ test("distinct campaign layouts share validated mock checkout", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aperçu terminé.");
 });
 
-test("standard product pages share the landing layout on a white background across screen widths", async ({ page }) => {
+test("products without a campaign use the V2 landing across screen widths", async ({ page }) => {
   await page.goto("/ci/products/enceinte-pocket");
-  const article = page.locator('article[data-layout="STANDARD"]');
+  const article = page.locator("#inicio");
   await expect(article).toBeVisible();
   await expect(page.getByRole("banner").getByText("Côte d’Ivoire")).toBeVisible();
   await expect(article.getByRole("list", { name: "Points forts" }).getByText("Format compact")).toBeVisible();
-  await expect(article.getByRole("region", { name: "Les détails" }).getByRole("heading", { name: "Enceinte Bluetooth Pocket" })).toBeVisible();
+  await expect(article.getByRole("heading", { name: "Enceinte Bluetooth Pocket", exact: true })).toBeVisible();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const orderLink = page.getByRole("link", { name: "Commander", exact: true });
     await expect(orderLink).toHaveAttribute("href", "#commande");
-    await expect(orderLink.locator("svg.lucide-shopping-bag")).toBeVisible();
-    await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(orderLink.locator('use[href="#ds-bag"]')).toHaveCount(1);
+    await expect(article.locator("#main-pic")).toBeVisible();
   }
   await page.getByRole("link", { name: "Commander", exact: true }).click();
   await expect(page).toHaveURL(/#commande$/);
@@ -301,10 +301,9 @@ test("standard product pages share the landing layout on a white background acro
   await quantity.fill("6");
   await expect(total).toHaveText("—");
   await page.goto("/ci/products/gourde-isotherme");
-  await expect(article).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(article.locator("#main-pic")).toBeVisible();
   await page.goto("/ci/landing/lampe-aura");
-  await expect(page.locator(".campaign-editorial")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
-  const campaignPhoto = page.getByRole("img", { name: "Lampe de table Aura", exact: true });
+  const campaignPhoto = article.locator("#main-pic");
   await expect(campaignPhoto.locator("..")).toHaveCSS("background-image", "none");
   await expect(campaignPhoto).toHaveCSS("padding", "0px");
 });
@@ -312,13 +311,13 @@ test("standard product pages share the landing layout on a white background acro
 test("mobile campaign photos expand and touch controls respect order limits", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/ci/landing/lampe-aura");
-  const enlarge = page.getByRole("button", { name: "Agrandir la photo" });
+  const enlarge = page.getByRole("button", { name: "Agrandir l’image" });
   await enlarge.click();
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(enlarge).toBeFocused();
-  const orderLink = page.locator('a[href="#commande"]');
-  await expect(orderLink.locator("svg.lucide-shopping-bag")).toBeVisible();
+  const orderLink = page.locator('#producto a[href="#commande"]');
+  await expect(orderLink.locator('use[href="#ds-bag"]')).toHaveCount(1);
   await orderLink.click();
   await expect(page).toHaveURL(/#commande$/);
   const minus = page.getByRole("button", { name: "Retirer une unité" });
@@ -342,7 +341,7 @@ test("mobile product actions share favorites, keep the order link reachable and 
   const save = page.getByRole("button", { name: /Ajouter aux favoris · Enceinte Bluetooth Pocket/ });
   await save.click();
   await expect(page.getByRole("button", { name: /Retirer des favoris · Enceinte Bluetooth Pocket/ })).toHaveAttribute("aria-pressed", "true");
-  const order = page.getByRole("link", { name: "Commander", exact: true });
+  const order = page.locator("#sticky a");
   await expect(order).toBeInViewport();
   await order.click();
   await expect(page.locator("#commande")).toBeFocused();

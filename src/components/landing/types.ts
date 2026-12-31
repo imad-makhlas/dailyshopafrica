@@ -1,15 +1,16 @@
 import type { ProviderKey } from "@/domain/catalog";
 import { formatPrice } from "@/domain/markets";
 import type { IconName } from "./icons";
+import type { LandingPhotoTheme } from "./theme";
 
-export type Shot = { src: string; alt: string; cutout?: boolean };
+export type Shot = { src: string; alt: string; cutout?: boolean; kind?: "IMAGE" | "VIDEO" };
 export type Heading = { text: string; emphasis?: string };
 export type Entry = readonly [title: string, text: string];
 export type Story = {
   nav: string;
   eyebrow: string;
   heading: Heading;
-  photo: Shot;
+  photo?: Shot;
   entries: readonly Entry[];
 };
 
@@ -70,9 +71,11 @@ export type LandingProduct = {
   offerId: string;
   country: { code: string; name: string; flag: string };
   locale: string;
+  contentLanguage?: string;
   currency: string;
   currencySymbol?: string;
   theme: LandingTheme;
+  photoTheme?: LandingPhotoTheme;
   themeColor: string;
   payment: string;
   banner?: string;
@@ -82,10 +85,11 @@ export type LandingProduct = {
   category: string;
   categoryIcon?: IconName;
   description: string;
-  shots: readonly [Shot, ...Shot[]];
-  packImage: string;
+  shots: readonly Shot[];
+  packImage?: string;
   packPhoto?: boolean;
-  benefits?: readonly { icon: IconName; label: string }[];
+  benefits?: readonly { icon: IconName; label: string; note?: string }[];
+  benefitsHeading?: string;
   bundles: readonly [Bundle, ...Bundle[]];
   ingredients?: Story;
   specifications?: Story;
@@ -113,3 +117,12 @@ export function purchaseSummary(product: LandingProduct, pack: Bundle) {
 }
 
 export type Purchase = ReturnType<typeof purchaseSummary>;
+
+export type PublicPurchase = {
+  href?: string;
+  unavailable: string;
+  perUnit: string;
+  previousPrice?: string;
+  privacy: string;
+  terms: string;
+};

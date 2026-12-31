@@ -2,10 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { hasAdminSession } from "@/admin/access";
 import type { Bundle, Entry, LandingCopy, LandingProduct, Shot, Story } from "@/components/landing/types";
-import { campaignSchema } from "@/domain/catalog";
-import { marketFlagSource, marketNameInLanguage } from "@/domain/markets";
-import { productPalette, readableText } from "@/domain/product-theme";
-import { languageFromLocale } from "@/domain/storefront-copy";
+import { landingPalette } from "@/components/landing/theme";
+import { campaignSchema, type Campaign, type Listing } from "@/domain/catalog";
+import { marketFlagSource, marketNameInLanguage, type Market } from "@/domain/markets";
+import { languageFromLocale, storefrontCopy, type StorefrontLanguage } from "@/domain/storefront-copy";
 import { usesD1 } from "./d1";
 import { readAdminCampaign } from "./d1-catalog";
 
@@ -61,24 +61,36 @@ export const getAdminCampaignPreview = cache(async (id: string) => {
   if (!usesD1() || !(await hasAdminSession())) return;
   const row = await readAdminCampaign(id);
   if (!row) return;
-  const { listing, market, slug } = row;
   const config = campaignSchema.safeParse(row.config).data;
-  const preview = config?.preview;
-  if (!config || !preview) return;
+  if (!config?.preview) return;
+  if (![...row.listing.product.media, ...config.media ?? []].some(({ kind }) => kind === "IMAGE")) return { missingImage: true } as const;
+  const product = buildCampaignLanding({ id, slug: row.slug, listing: row.listing, market: row.market, config, demo: true });
+  return { product };
+});
 
-  const language = languageFromLocale(market.locale) ?? "en";
+export function buildCampaignLanding({ id, slug, listing, market, config, demo, language = languageFromLocale(market.locale) ?? "en" }: {
+  id: string; slug: string; listing: Listing; market: Market; config?: Campaign; demo: boolean;
+  language?: StorefrontLanguage;
+}): LandingProduct {
+  const preview = config?.preview;
   const t = labels[language];
-  const productImages = listing.product.media.filter(item => item.kind === "IMAGE");
-  const campaignImages = config.media?.filter(item => item.kind === "IMAGE") ?? [];
-  const [primary, ...otherImages] = campaignImages.length ? campaignImages : productImages;
-  if (!primary) return { missingImage: true } as const;
-  const makeShot = (item: typeof primary): Shot => ({ src: item.src, alt: item.alt || config.title });
-  const shots = [makeShot(primary), ...otherImages.map(makeShot)] as [Shot, ...Shot[]];
-  const featuredPhoto = productImages[0];
-  const seed = featuredPhoto?.themeColor ?? primary.photoColor ?? featuredPhoto?.photoColor;
-  const palette = productPalette(listing.category.slug, seed, config.theme);
+  const copy = storefrontCopy[language];
+  const title = config?.title ?? listing.product.name;
+  const catalogMedia = listing.product.media;
+  const campaignMedia = config?.media ?? [];
+  const media = campaignMedia.some(({ kind }) => kind === "IMAGE")
+    ? campaignMedia : [...catalogMedia, ...campaignMedia];
+  const shots: Shot[] = [...new Map(media.map(item => [item.src, item])).values()]
+    .map(item => ({ src: item.src, alt: item.alt || title, kind: item.kind }));
+  const images = shots.filter(item => item.kind === "IMAGE");
+  const featuredPhoto = catalogMedia.find(({ kind }) => kind === "IMAGE");
+  const primary = media.find(({ kind }) => kind === "IMAGE");
+  const seed = featuredPhoto?.themeColor ?? primary?.photoColor;
+  const overrides = {
+    background: config?.background, foreground: config?.foreground, ...config?.theme,
+  };
   const story = (name: string, entries: readonly Entry[], index: number): Story | undefined => entries.length
-    ? { nav: name, eyebrow: name, heading: { text: name }, entries, photo: shots[index] ?? shots[0] }
+    ? { nav: name, eyebrow: name, heading: { text: name }, entries, photo: images[index] ?? images[0] }
     : undefined;
 
   function pack(quantity: number, price: number, shipping: number): Bundle {
@@ -86,48 +98,49 @@ export const getAdminCampaignPreview = cache(async (id: string) => {
     return { quantity, price, shipping, units, contents: units, label: units, subtitle: "" };
   }
 
-  const product: LandingProduct = {
+  const bundles: [Bundle, ...Bundle[]] = [pack(1, listing.price, demo ? preview?.shipping ?? 0 : 0)];
+  if (demo && preview) bundles.push(...[...preview.bundles].sort((a, b) => a.quantity - b.quantity)
+    .map(({ quantity, price, shipping }) => pack(quantity, price, shipping)));
+
+  return {
     id,
     slug,
     provider: listing.offer.provider,
     offerId: listing.offer.externalId,
     country: { code: market.code, name: marketNameInLanguage(market, language), flag: `center / cover url("${marketFlagSource(market.code)}")` },
     locale: market.locale,
+    contentLanguage: language === languageFromLocale(market.locale) ? market.locale : language,
     currency: market.currency,
     themeColor: "#143f34",
-    theme: {
-      paper: palette.background,
-      ink: palette.foreground,
-      muted: palette.foreground,
-      tint: palette.surface,
-      line: palette.border,
-      accent: readableText(palette.background, palette.accent),
-      brandDot: palette.accent,
-      button: palette.button,
-      buttonText: palette.buttonText,
-      hover: palette.hover,
-      hoverText: palette.hoverText,
-      sticky: palette.background,
-    },
-    payment: preview.payment,
-    banner: preview.payment,
-    title: config.title,
-    variant: config.subtitle,
+    theme: landingPalette(listing.category.slug, seed, overrides),
+    photoTheme: primary && !seed ? { src: primary.src, category: listing.category.slug, overrides } : undefined,
+    payment: preview?.payment ?? "",
+    banner: preview?.payment || marketNameInLanguage(market, language),
+    title,
+    variant: config?.subtitle,
     category: listing.category.name,
-    description: config.intro,
+    description: config?.intro ?? listing.product.description,
     shots,
-    packImage: featuredPhoto?.src ?? primary.src,
+    packImage: featuredPhoto?.src ?? primary?.src,
     packPhoto: true,
-    benefits: (config.benefits?.length ? config.benefits : listing.product.features).slice(0, 6)
-      .map(label => ({ icon: "shine", label })),
-    bundles: [pack(1, listing.price, preview.shipping), ...[...preview.bundles].sort((a, b) => a.quantity - b.quantity)
-      .map(({ quantity, price, shipping }) => pack(quantity, price, shipping))],
-    ingredients: story(t.ingredients, preview.ingredients, 1),
-    specifications: story(t.specifications, preview.specifications, 1),
-    usage: story(t.usage, preview.usage, 2),
-    faq: preview.faq.length ? { nav: t.faq, heading: { text: t.faq }, entries: preview.faq } : undefined,
-    sampleFields: preview.sampleFields,
-    copy: { ...t.copy, buy: config.actionLabel },
+    benefits: (config?.benefits?.length ? config.benefits : listing.product.features).slice(0, 6)
+      .map(feature => {
+        const [label, note] = feature.split("|", 2).map(part => part.trim());
+        return { icon: "shine", label, note };
+      }),
+    benefitsHeading: copy.product.highlights,
+    bundles,
+    ingredients: story(t.ingredients, preview?.ingredients ?? [], 1),
+    specifications: story(t.specifications, preview?.specifications ?? [], 1),
+    usage: story(t.usage, preview?.usage ?? [], 2),
+    faq: preview?.faq.length ? { nav: t.faq, heading: { text: t.faq }, entries: preview.faq } : undefined,
+    sampleFields: demo
+      ? preview?.sampleFields.length ? preview.sampleFields : [[copy.order.name, "—"], [copy.order.phone, "0000000000"], [copy.order.city, "—"]]
+      : [],
+    copy: {
+      ...t.copy,
+      footer: demo ? t.copy.footer : [`© ${new Date().getFullYear()} DailyShop Africa. ${copy.copyright}`],
+      buy: config?.actionLabel ?? copy.product.order,
+    },
   };
-  return { product };
-});
+}

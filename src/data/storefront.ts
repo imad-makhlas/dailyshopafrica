@@ -6,6 +6,7 @@ import { demoMarket, marketHomePath, type Market } from "@/domain/markets";
 import { localDemoEnabled, usesD1 } from "./d1";
 import { readCampaign, readCatalogCards, readCategories, readHomeListings, readListing, readMarkets, readProductSuggestions, readPublishedCampaigns, readSitemapListings } from "./d1-catalog";
 import { demoCampaigns, demoListings } from "./demo";
+import { getCatalogLandingDesign } from "./landing-products";
 
 function localListings(code: string) {
   return localDemoEnabled() && code === demoMarket.code ? demoListings : [];
@@ -76,7 +77,7 @@ function parseCampaignConfig(config: string) {
   return publicCampaignSchema.safeParse(JSON.parse(config));
 }
 
-const publicCampaignSchema = campaignSchema.refine(campaign => !campaign.preview);
+const publicCampaignSchema = campaignSchema.refine(campaign => !campaign.preview || campaign.preview.published === true);
 
 export const getPublishedCampaignSlug = cache(async (code: string, listing: Listing) => {
   if (!usesD1()) {
@@ -84,7 +85,9 @@ export const getPublishedCampaignSlug = cache(async (code: string, listing: List
     return localDemoEnabled() && slug && demoCampaigns[slug] ? slug : undefined;
   }
   const campaigns = await readPublishedCampaigns(code, listing.offer.id, listing.product.slug);
-  return campaigns.find(({ config }) => parseCampaignConfig(config).success)?.slug;
+  const campaign = campaigns.find(({ config }) => parseCampaignConfig(config).success);
+  if (campaign) return campaign.slug;
+  if (getCatalogLandingDesign(code, listing.product.slug)) return listing.product.slug;
 });
 
 export async function getSitemapPaths() {
@@ -101,6 +104,11 @@ export async function getSitemapPaths() {
       ? `${base}/landing/${encodeURIComponent(campaignSlug)}` : undefined;
     const selected = products.get(productPath);
     if (!selected || (selected === productPath && campaignPath)) products.set(productPath, campaignPath ?? productPath);
+  }
+  for (const [productPath, chosen] of products) {
+    if (productPath !== chosen) continue;
+    const [, code, , slug] = productPath.split("/");
+    if (getCatalogLandingDesign(code, decodeURIComponent(slug))) products.set(productPath, `/${code}/landing/${slug}`);
   }
   return [...paths, ...products.values()];
 }

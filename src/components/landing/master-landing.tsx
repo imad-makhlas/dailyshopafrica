@@ -1,12 +1,15 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Use the original artwork at its supplied aspect ratio. */
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
+import { samplePhotoColor } from "@/lib/photo-color";
 import { ProductGallery } from "./gallery";
 import { LandingIcons, Icon } from "./icons";
-import { BundleSelector, ShippingSummary, StickyPurchaseBar, CheckoutModal } from "./purchase";
-import { purchaseSummary, type Entry, type Heading, type LandingProduct, type Purchase, type Story } from "./types";
+import { BundleSelector, ShippingSummary, StickyPurchaseBar, CheckoutModal, PurchaseAction } from "./purchase";
+import { purchaseSummary, type Entry, type Heading, type LandingProduct, type PublicPurchase, type Purchase, type Story } from "./types";
 import styles from "./landing.module.css";
+import { landingPalette } from "./theme";
 
 type ProductProps = { product: LandingProduct };
 
@@ -14,7 +17,7 @@ function Logo() {
   return <a href="#inicio" className={styles.logo}>DailyShop<span>.</span></a>;
 }
 
-export function LandingHeader({ product, buy }: ProductProps & { buy: () => void }) {
+export function LandingHeader({ product, buy, publicPurchase }: ProductProps & { buy: () => void; publicPurchase?: PublicPurchase }) {
   const { copy, banner, country, ingredients, specifications, usage, faq } = product;
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -52,7 +55,8 @@ export function LandingHeader({ product, buy }: ProductProps & { buy: () => void
       </nav>
       <div className={styles.controls}>
         <span className={styles.locale}><i />{country.name}</span>
-        <button className={styles.plain} aria-label={copy.review} data-buy="" onClick={buy}><Icon name="bag" /></button>
+        {(!publicPurchase || publicPurchase.href) &&
+          <PurchaseAction className={styles.plain} label={copy.review} href={publicPurchase?.href} buy={buy}><Icon name="bag" /></PurchaseAction>}
       </div>
     </div></header>
   </>;
@@ -62,18 +66,21 @@ function Title({ text, emphasis }: Heading) {
   return emphasis ? <>{text + " "}<em>{emphasis}</em></> : text;
 }
 
-export function ProductBenefits({ product: { benefits } }: ProductProps) {
+export function ProductBenefits({ product: { benefits, benefitsHeading } }: ProductProps) {
   if (!benefits?.length) return null;
-  return <div id="benefits" className={styles.benefits}>
-    {benefits.map(({ icon, label }) => <span key={label}><Icon name={icon} />{label}</span>)}
+  return <div id="benefits" className={styles.benefits} role={benefitsHeading ? "list" : undefined} aria-label={benefitsHeading}>
+    {benefits.map(({ icon, label, note }, index) => <span key={`${index}:${label}`} role={benefitsHeading ? "listitem" : undefined}>
+      <Icon name={icon} />{note ? <span className={styles.benefitText}>{label}<small>{note}</small></span> : label}
+    </span>)}
   </div>;
 }
 
-export function ProductInformation({ product, purchase, buy, trigger, onChoose }: ProductProps & {
+export function ProductInformation({ product, purchase, buy, trigger, onChoose, publicPurchase }: ProductProps & {
   purchase: Purchase;
   buy: () => void;
-  trigger: RefObject<HTMLButtonElement | null>;
+  trigger: (element: HTMLElement | null) => void;
   onChoose: (index: number) => void;
+  publicPurchase?: PublicPurchase;
 }) {
   return <div className={styles.summary}>
     <div className={styles.eyebrow}>
@@ -82,11 +89,23 @@ export function ProductInformation({ product, purchase, buy, trigger, onChoose }
     <h1 id="title"><Title text={product.title} emphasis={product.variant} /></h1>
     <p id="description">{product.description}</p>
     <ProductBenefits product={product} />
-    <BundleSelector product={product} purchase={purchase} onChoose={onChoose} />
-    <ShippingSummary product={product} purchase={purchase} />
-    <button className={styles.buy} data-buy="" onClick={buy} ref={trigger}>
-      <Icon name="bag" />{product.copy.buy + " "}<span className={styles.sep} /><span data-total="" aria-live="polite">{purchase.total}</span>
-    </button>
+    {publicPurchase ? <>
+      <p className={`${styles.publicPrice} detail-price`}>
+        {publicPurchase.previousPrice && <s>{publicPurchase.previousPrice}</s>}
+        <strong>{purchase.price}</strong> <small>{publicPurchase.perUnit}</small>
+      </p>
+      {publicPurchase.href
+        ? <PurchaseAction className={styles.buy} href={publicPurchase.href} buy={buy} trigger={trigger}>
+          <Icon name="bag" />{product.copy.buy}
+        </PurchaseAction>
+        : <p>{publicPurchase.unavailable}</p>}
+    </> : <>
+      <BundleSelector product={product} purchase={purchase} onChoose={onChoose} />
+      <ShippingSummary product={product} purchase={purchase} />
+      <PurchaseAction className={styles.buy} buy={buy} trigger={trigger}>
+        <Icon name="bag" />{product.copy.buy + " "}<span className={styles.sep} /><span data-total="" aria-live="polite">{purchase.total}</span>
+      </PurchaseAction>
+    </>}
     {product.confirmation && <div className={styles.call}><Icon name="tel" />{product.confirmation}</div>}
   </div>;
 }
@@ -101,20 +120,20 @@ function Accordion({ group, entries, firstOpen = false }: { group: string; entri
 
 export function ProductIngredients({ story, id = "ingredientes" }: { story: Story; id?: string }) {
   return <section id={id} className={styles.tint}>
-    <div className={`${styles.wrap} ${styles.editorial}`}>
+    <div className={`${styles.wrap} ${styles.editorial}${story.photo ? "" : " " + styles.textOnly}`}>
       <div className={styles.story}>
         <div className={styles.eyebrow}>{story.eyebrow}</div>
         <h2><Title {...story.heading} /></h2>
         <Accordion group={id === "ingredientes" ? "formula" : "specs"} entries={story.entries} firstOpen />
       </div>
-      <img src={story.photo.src} alt={story.photo.alt} loading="lazy" />
+      {story.photo && <img src={story.photo.src} alt={story.photo.alt} loading="lazy" />}
     </div>
   </section>;
 }
 
 export function ProductUsage({ story }: { story: Story }) {
-  return <section id="uso" className={`${styles.wrap} ${styles.editorial}`}>
-    <img src={story.photo.src} alt={story.photo.alt} loading="lazy" />
+  return <section id="uso" className={`${styles.wrap} ${styles.editorial}${story.photo ? "" : " " + styles.textOnly}`}>
+    {story.photo && <img src={story.photo.src} alt={story.photo.alt} loading="lazy" />}
     <div className={styles.story}>
       <div className={styles.eyebrow}>{story.eyebrow}</div>
       <h2><Title {...story.heading} /></h2>
@@ -130,48 +149,68 @@ export function ProductFAQ({ faq }: { faq: NonNullable<LandingProduct["faq"]> })
   </section>;
 }
 
-export function LandingFooter({ product }: ProductProps) {
+export function LandingFooter({ product, publicPurchase }: ProductProps & { publicPurchase?: PublicPurchase }) {
   return <footer><div className={styles.wrap}>
     <Logo />
     {product.copy.footer.map(text => <p key={text}>{text}</p>)}
+    {publicPurchase && <p className={styles.legalLinks}>
+      <Link href="/info/privacy">{publicPurchase.privacy}</Link>
+      <Link href="/info/terms">{publicPurchase.terms}</Link>
+    </p>}
   </div></footer>;
 }
 
-export function MasterLanding({ product }: ProductProps) {
+export function MasterLanding({ product, publicPurchase, galleryExtras, order, supportingContent }: ProductProps & {
+  publicPurchase?: PublicPurchase; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
+}) {
   const [chosen, setChosen] = useState(0);
+  const [photoColor, setPhotoColor] = useState<string>();
+  const sampled = useRef<string>(null);
   const purchase = purchaseSummary(product, product.bundles[chosen]);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const saveTrigger = useCallback((element: HTMLElement | null) => { trigger.current = element; }, []);
   const dialog = useRef<HTMLDialogElement>(null);
-  // The preview has its own locale. Leave the visitor's store preference untouched.
+  const language = product.contentLanguage ?? product.locale;
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.lang;
-    root.lang = product.locale;
+    root.lang = language;
     return () => { root.lang = previous; };
-  }, [product.locale]);
+  }, [language]);
 
   function buy() {
     if (!dialog.current) return;
     dialog.current.showModal();
     dialog.current.scrollTop = 0;
   }
-  const theme = Object.fromEntries(Object.entries({ ...product.theme, flag: product.country.flag })
+  const automatic = product.photoTheme;
+  function handlePhoto(src: string, image: HTMLImageElement) {
+    if (src !== automatic?.src || sampled.current === src) return;
+    sampled.current = src;
+    setPhotoColor(samplePhotoColor(image, image.naturalWidth, image.naturalHeight));
+  }
+  const palette = automatic && photoColor ? landingPalette(automatic.category, photoColor, automatic.overrides) : product.theme;
+  const theme = Object.fromEntries(Object.entries({ ...palette, flag: product.country.flag })
     .map(([key, value]) => [`--${key}`, value])) as CSSProperties;
-  return <div id="inicio" lang={product.locale} className={styles.landing} style={theme}>
+  return <div id="inicio" lang={language} className={styles.landing} style={theme}>
     <LandingIcons />
-    <LandingHeader product={product} buy={buy} />
-    <main>
+    <LandingHeader product={product} buy={buy} publicPurchase={publicPurchase} />
+    <main id="contenu">
       <section className={`${styles.wrap} ${styles.hero}`} id="producto">
-        <ProductGallery product={product} />
-        <ProductInformation product={product} purchase={purchase} trigger={trigger} buy={buy} onChoose={setChosen} />
+        <ProductGallery product={product} extras={galleryExtras} onPhoto={handlePhoto} />
+        <ProductInformation product={product} purchase={purchase} trigger={saveTrigger} buy={buy}
+          onChoose={setChosen} publicPurchase={publicPurchase} />
       </section>
+      {order && <div className={`${styles.wrap} ${styles.storeSection}`}>{order}</div>}
       {product.ingredients && <ProductIngredients story={product.ingredients} />}
       {product.specifications && <ProductIngredients story={product.specifications} id="especificaciones" />}
       {product.usage && <ProductUsage story={product.usage} />}
       {product.faq && <ProductFAQ faq={product.faq} />}
+      {supportingContent && <div className={`${styles.wrap} ${styles.storeSection}`}>{supportingContent}</div>}
     </main>
-    <LandingFooter product={product} />
-    <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} />
-    <CheckoutModal product={product} purchase={purchase} dialog={dialog} />
+    <LandingFooter product={product} publicPurchase={publicPurchase} />
+    {(!publicPurchase || publicPurchase.href) &&
+      <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} publicPurchase={publicPurchase} />}
+    {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} />}
   </div>;
 }

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Keep the supplied crops and intrinsic cutout dimensions. */
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { Play } from "lucide-react";
 import { Icon } from "./icons";
 import type { LandingProduct } from "./types";
 import styles from "./landing.module.css";
@@ -13,12 +14,16 @@ export function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
   }
 }
 
-export function ProductGallery({ product: { shots, copy } }: { product: LandingProduct }) {
+export function ProductGallery({ product: { shots, copy }, extras, onPhoto }: {
+  product: LandingProduct; extras?: ReactNode; onPhoto?: (src: string, image: HTMLImageElement) => void;
+}) {
   const [index, setIndex] = useState(0);
   const viewer = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const shot = shots[index];
-  const move = (delta: number) => setIndex(previous => (previous + delta + shots.length) % shots.length);
+  const move = (delta: number) => {
+    if (shots.length > 1) setIndex(previous => (previous + delta + shots.length) % shots.length);
+  };
   const expand = () => viewer.current?.showModal();
 
   const gestures = {
@@ -38,6 +43,7 @@ export function ProductGallery({ product: { shots, copy } }: { product: LandingP
     },
   };
   function arrows(event: KeyboardEvent) {
+    if (event.target instanceof HTMLVideoElement) return;
     if (event.key === "ArrowLeft") move(-1);
     if (event.key === "ArrowRight") move(1);
   }
@@ -49,11 +55,24 @@ export function ProductGallery({ product: { shots, copy } }: { product: LandingP
       <Icon name="next" />
     </button>
   </>;
+  if (!shot) return <div className={styles.gallery}>
+    <div className={`${styles.photo} ${styles.emptyPhoto}`} id="photo"><Icon name="bag" />
+      {extras && <div className={styles.galleryExtras}>{extras}</div>}
+    </div>
+  </div>;
+
+  const renderMedia = (zoomed: boolean) => shot.kind === "VIDEO"
+    ? <video key={shot.src} src={shot.src} controls playsInline preload={zoomed ? "none" : "metadata"} aria-label={shot.alt} />
+    : <img id={zoomed ? "big-pic" : "main-pic"} className={shot.cutout ? styles.cutout : undefined}
+      src={shot.src} alt={shot.alt} fetchPriority={zoomed ? undefined : "high"} onClick={zoomed ? undefined : expand}
+      ref={image => { if (!zoomed && image?.complete && image.naturalWidth) onPhoto?.(shot.src, image); }}
+      onLoad={event => { if (!zoomed) onPhoto?.(shot.src, event.currentTarget); }} />;
+
   return <>
     <div className={styles.gallery} onKeyDown={arrows}>
       <div className={styles.photo} id="photo" {...gestures}>
-        <img id="main-pic" className={shot.cutout ? styles.cutout : undefined}
-          src={shot.src} alt={shot.alt} fetchPriority="high" onClick={expand} />
+        {renderMedia(false)}
+        {extras && <div className={styles.galleryExtras}>{extras}</div>}
         {controls}
         <button className={`${styles.circle} ${styles.magnify}`} id="expand" aria-label={copy.zoom} onClick={expand}>
           <Icon name="zoom" />
@@ -61,7 +80,7 @@ export function ProductGallery({ product: { shots, copy } }: { product: LandingP
       </div>
       {shots.length > 1 && <div id="thumbs" aria-label={copy.photos}>
         {shots.map((item, i) => <button key={item.src} aria-label={item.alt} aria-pressed={index === i} onClick={() => setIndex(i)}>
-          <img src={item.src} alt="" className={item.cutout ? styles.cutout : undefined} />
+          {item.kind === "VIDEO" ? <Play aria-hidden /> : <img src={item.src} alt="" className={item.cutout ? styles.cutout : undefined} />}
         </button>)}
       </div>}
     </div>
@@ -69,7 +88,7 @@ export function ProductGallery({ product: { shots, copy } }: { product: LandingP
       <button className={`${styles.circle} ${styles.close}`} data-close="" aria-label={copy.close} onClick={() => viewer.current?.close()}>
         <Icon name="x" />
       </button>
-      <img id="big-pic" src={shot.src} alt={shot.alt} className={shot.cutout ? styles.cutout : undefined} />
+      {renderMedia(true)}
       {controls}
     </dialog>
   </>;
