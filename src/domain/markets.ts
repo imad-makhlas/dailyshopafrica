@@ -51,14 +51,14 @@ export function currencyFractionDigits(currency: string) {
 }
 
 export function formatPrice(amount: number, { locale, currency }: Pick<Market, "locale" | "currency">) {
-  if (currency === "XOF") return `${new Intl.NumberFormat(locale).format(amount)} FCFA`;
   const fractionDigits = currencyFractionDigits(currency);
   const value = amount / 10 ** fractionDigits;
-  if (currency === "COP") {
-    const pesos = new Intl.NumberFormat(locale, { maximumFractionDigits: fractionDigits }).format(value);
-    return `${pesos} COP`;
-  }
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
+  const formatted = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value);
+  const label = currency === "XOF" ? "FCFA" : currency;
+  return `${formatted} ${label}`;
 }
 
 export function formatOfferPrices({ price, previousPrice }: { price: number; previousPrice?: number | null }, market: Pick<Market, "locale" | "currency">) {
