@@ -26,6 +26,10 @@ export const getMarketCategories = cache(async (code?: string) => {
   return usesD1() ? readCategories(code) : listCategories(localListings(code ?? demoMarket.code));
 });
 
+export const getStoreCategories = cache(async () => {
+  return usesD1() ? readCategories(undefined, true) : getMarketCategories();
+});
+
 export const getHomeListings = cache(async (code?: string) => {
   if (usesD1()) {
     const { campaigns, ...home } = await readHomeListings(code);

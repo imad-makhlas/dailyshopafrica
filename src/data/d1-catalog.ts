@@ -59,11 +59,16 @@ export async function readMarkets() {
   return results;
 }
 
-export async function readCategories(code?: string) {
+export async function readCategories(code?: string, includeEmpty = false) {
   const { results } = await getD1().prepare(`
-    SELECT c.slug, c.name, c.image, COUNT(DISTINCT p.slug) AS productCount
-    ${availableOffers} WHERE o.active = 1 ${code ? "AND o.marketCode = ?" : ""}
-    GROUP BY c.slug
+    WITH counts AS (
+      SELECT c.slug, COUNT(DISTINCT p.slug) AS productCount
+      ${availableOffers} WHERE o.active = 1 ${code ? "AND o.marketCode = ?" : ""}
+      GROUP BY c.slug
+    )
+    SELECT c.slug, c.name, c.image, COALESCE(counts.productCount, 0) AS productCount
+    FROM categories c
+    ${includeEmpty ? "LEFT JOIN" : "JOIN"} counts ON counts.slug = c.slug
   `).bind(...(code ? [code] : [])).all<CatalogCategory>();
   return sortCategories(results);
 }

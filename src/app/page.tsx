@@ -4,7 +4,7 @@ import { StoreHome } from "@/components/storefront/store-home";
 import { MobileStoreHome } from "@/components/storefront/mobile-store-home";
 import mobileStyles from "@/components/storefront/mobile-store-home.module.css";
 import { StructuredData } from "@/components/storefront/structured-data";
-import { getHomeListings, getMarketCategories, getMarkets } from "@/data/storefront";
+import { getHomeListings, getMarkets, getStoreCategories } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import { publicMetadata, siteOrigin } from "@/domain/seo";
 
@@ -30,7 +30,7 @@ export default async function Index({ searchParams }: PageProps<"/">) {
   if (catalogQuery.size) redirect(`/products?${catalogQuery}`);
 
   const [markets, categories, { arrivals, selection, campaigns }] = await Promise.all([
-    getMarkets(), getMarketCategories(), getHomeListings(),
+    getMarkets(), getStoreCategories(), getHomeListings(),
   ]);
   return <>
     <StructuredData data={{ "@context": "https://schema.org", "@type": "WebSite", name: "DailyShop Africa", url: siteOrigin }} />

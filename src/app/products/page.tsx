@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { CatalogView } from "@/components/storefront/catalog-view";
 import { StoreFooter, StoreHeader } from "@/components/storefront/chrome";
-import { getMarketCategories, getMarkets } from "@/data/storefront";
+import { getMarkets, getStoreCategories } from "@/data/storefront";
 import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-language";
 import { filtersSchema } from "@/domain/catalog";
 import { catalogMetadata, noIndex } from "@/domain/seo";
@@ -18,7 +18,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/products">)
 }
 
 export default async function Catalog({ searchParams }: PageProps<"/products">) {
-  const [markets, categories, search] = await Promise.all([getMarkets(), getMarketCategories(), searchParams]);
+  const [markets, categories, search] = await Promise.all([getMarkets(), getStoreCategories(), searchParams]);
   const { q, sort, category, page, maxPrice } = filtersSchema.parse(search);
   const country = markets.find(({ code }) => code === search.country)?.code;
   if (country) {

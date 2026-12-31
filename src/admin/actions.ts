@@ -177,6 +177,10 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
     return { message: "L’enregistrement a échoué. Réessayez." };
   }
   revalidatePath("/admin");
+  if (data.data.section === "categories") {
+    revalidatePath("/");
+    revalidatePath("/products");
+  }
   revalidatePath("/[country]", "layout");
   revalidatePath("/[country]/products/[slug]", "page");
   revalidatePath("/[country]/landing/[slug]", "page");

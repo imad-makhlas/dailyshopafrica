@@ -150,22 +150,61 @@ test("a first offer can create its country directly from the offer editor", asyn
     await page.getByRole("combobox", { name: "Produit", exact: true }).selectOption("gourde-isotherme");
     await page.getByRole("combobox", { name: "Partenaire", exact: true }).selectOption("ADCOMBO");
     await page.getByLabel("Identifiant externe", { exact: true }).fill("12345");
-    await page.getByLabel("Prix actuel en unité minimale").fill("1000");
+    await page.getByLabel("Prix actuel en unité minimale").fill("16900000");
+    await page.getByLabel("Ancien prix en unité minimale (facultatif)").fill("33800000");
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+    await expect(page.getByRole("link", { name: /Gourde isotherme · CO/ })).toBeVisible();
 
     const [{ results }] = executeLocalD1(`
-      SELECT m.code, m.name, m.locale, m.currency, m.active AS marketActive, o.providerKey, o.externalId, o.adcomboApi
+      SELECT m.code, m.name, m.locale, m.currency, m.active AS marketActive,
+        o.providerKey, o.externalId, o.adcomboApi, o.price, o.previousPrice
       FROM markets m JOIN offers o ON o.marketCode = m.code
       WHERE m.code = 'co' AND o.productSlug = 'gourde-isotherme'
     `);
     expect(results).toEqual([{
       code: "co", name: "Colombie", locale: "es-CO", currency: "COP", marketActive: 0,
-      providerKey: "ADCOMBO", externalId: "12345", adcomboApi: 0,
+      providerKey: "ADCOMBO", externalId: "12345", adcomboApi: 0, price: 16900000, previousPrice: 33800000,
     }]);
     expect((await page.request.get("/co/products")).status()).toBe(404);
   } finally {
     executeLocalD1("DELETE FROM offers WHERE marketCode = 'co' AND productSlug = 'gourde-isotherme'; DELETE FROM markets WHERE code = 'co'");
+  }
+});
+
+test("a category appears on the global storefront as soon as it is saved", async ({ page }) => {
+  const slug = `test-category-${randomUUID()}`;
+  const name = "Facial Care";
+  await page.setViewportSize({ width: 1280, height: 900 });
+  try {
+    await page.goto("/admin?section=categories");
+    await page.getByLabel("Identifiant", { exact: true }).fill(testAdmin.username);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(testAdmin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Administration", exact: true })).toBeVisible();
+    await page.goto("/admin?section=categories");
+    await page.getByLabel("Slug", { exact: true }).fill(slug);
+    await page.getByLabel("Nom", { exact: true }).fill(name);
+    await page.getByLabel("Choisir une image").setInputFiles("public/images/category-beaute.webp");
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
+    await page.getByRole("link", { name: "Voir la boutique" }).click();
+
+    const desktopCategory = page.getByRole("navigation", { name: "Nos univers" }).getByRole("link", { name });
+    await expect(desktopCategory).toBeVisible();
+    await expect(desktopCategory.locator("img")).toHaveAttribute("src", /^\/media\/products\//);
+    await desktopCategory.click();
+    await expect(page).toHaveURL(`/products?category=${slug}`);
+    await expect(page.getByLabel(`Catégorie, ${name}`)).toBeVisible();
+    await expect(page.getByText("Aucun produit ne correspond à ces filtres.")).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const mobileCategory = page.getByRole("navigation", { name: "Nos univers" }).getByRole("link", { name });
+    await expect(mobileCategory).toHaveAttribute("href", `/products?category=${slug}`);
+    await expect(mobileCategory).toBeVisible();
+  } finally {
+    executeLocalD1(`DELETE FROM categories WHERE slug = '${slug}'`);
   }
 });
 
