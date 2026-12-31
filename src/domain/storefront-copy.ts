@@ -242,7 +242,13 @@ export const storefrontCopy = { fr, en, es };
 export type StorefrontLanguage = keyof typeof storefrontCopy;
 export type StorefrontCopy = typeof fr;
 export const storefrontLanguages = { fr: "Français", en: "English", es: "Español" } satisfies Record<StorefrontLanguage, string>;
+export const storefrontMarketLanguageCookie = "dailyshop_market_language";
 
 export function isStorefrontLanguage(value: unknown): value is StorefrontLanguage {
   return typeof value === "string" && Object.hasOwn(storefrontLanguages, value);
+}
+
+export function languageFromLocale(locale?: string): StorefrontLanguage | undefined {
+  const language = locale?.trim().toLowerCase().split("-")[0];
+  if (isStorefrontLanguage(language)) return language;
 }

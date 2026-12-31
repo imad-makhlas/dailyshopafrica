@@ -7,6 +7,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   use: {
     baseURL: "http://127.0.0.1:3100",
+    locale: "fr-FR",
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
       : {},

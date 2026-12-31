@@ -46,14 +46,17 @@ test("Spanish preference translates the storefront, checkout and confirmation", 
   await expect(page.getByRole("heading", { name: "Privacidad", level: 1 })).toBeVisible();
 });
 
-test("Colombia defaults to Spanish and respects an explicit language choice", async ({ page }) => {
-  const [existing] = executeLocalD1("SELECT code FROM markets WHERE code = 'co'");
+test("market languages follow the visitor across the storefront and respect an explicit choice", async ({ page }) => {
+  const [existing] = executeLocalD1("SELECT code FROM markets WHERE code IN ('co', 'gb')");
   expect(existing.results).toEqual([]);
   executeLocalD1(`
     INSERT INTO markets (code, name, locale, currency, delivery, active)
-    VALUES ('co', 'Colombie', 'es-CO', 'COP', 'Envío de prueba', 1)
+    VALUES ('co', 'Colombie', 'es-CO', 'COP', 'Envío de prueba', 1),
+           ('gb', 'Royaume-Uni', 'en-GB', 'GBP', 'Test delivery', 1)
   `);
   try {
+    const englishHome = await page.request.get("/", { headers: { "Accept-Language": "en-GB,fr;q=0.8" } });
+    expect(await englishHome.text()).toContain('<html lang="en"');
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
     await page.locator(".store-preference:not(.store-preference-language) summary").click();
@@ -64,13 +67,21 @@ test("Colombia defaults to Spanish and respects an explicit language choice", as
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
 
+    await page.locator(".header-nav").getByRole("link", { name: "Favoritos" }).click();
+    await expect(page.getByRole("heading", { name: "Mis favoritos", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await page.goto("/gb/products");
+    await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
+    await page.goto("/ci/products");
+    await expect(page.getByRole("heading", { name: "Tous les produits", exact: true })).toBeVisible();
+
     await page.locator(".store-preference-language summary").click();
     await page.getByRole("button", { name: "English", exact: true }).click();
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.goto("/co/products");
     await page.reload();
     await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
   } finally {
-    executeLocalD1("DELETE FROM markets WHERE code = 'co'");
+    executeLocalD1("DELETE FROM markets WHERE code IN ('co', 'gb')");
   }
 });
 

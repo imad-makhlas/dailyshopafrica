@@ -20,7 +20,7 @@ function Wordmark({ home, showIcon = true }: { home: string; showIcon?: boolean 
 export async function ProductPageHeader({ market }: { market: Market }) {
   const [t, language] = await Promise.all([getStorefrontCopy(), getStorefrontLanguage()]);
   return <header className="product-page-header">
-    <StorefrontDocumentLanguage language={language} />
+    <StorefrontDocumentLanguage language={language} marketLocale={market.locale} />
     <a className="skip-link" href="#contenu">{t.skip}</a>
     <div className="product-page-shell product-page-header-inner">
       <Wordmark home={t.home} showIcon={false} />
@@ -47,7 +47,7 @@ export async function StoreHeader({ market, categories = [], search }: {
   const base = market ? `/${market.code}` : "";
   const catalog = `${base}/products`;
   return <header className="site-header">
-    <StorefrontDocumentLanguage language={language} />
+    <StorefrontDocumentLanguage language={language} marketLocale={market?.locale} />
     <a className="skip-link" href="#contenu">{t.skip}</a>
     <div className="container-shell header-main">
       <Wordmark home={t.home} />
