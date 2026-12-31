@@ -123,6 +123,7 @@ export type PublicPurchase = {
   unavailable: string;
   perUnit: string;
   previousPrice?: string;
+  help: string;
   privacy: string;
   terms: string;
 };

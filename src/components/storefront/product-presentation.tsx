@@ -50,6 +50,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
       unavailable: t.order.notOrderable,
       perUnit: t.product.perUnit,
       previousPrice: prices.previousPrice,
+      help: t.helpAndContact,
       privacy: t.privacy,
       terms: t.terms,
     }} galleryExtras={<FavoriteButton href={`${base}/products/${product.slug}`} name={product.name} copy={t.mobileHome} />}

@@ -88,6 +88,11 @@ test("an admin can preview V2 privately and publish it on the product route", as
       await expect(storefront.getByText("Ce produit ne peut pas être commandé en ligne pour le moment.")).toBeVisible();
       await expect(storefront.locator("#checkout, #packs, #shipping, #producto [data-buy]")).toHaveCount(0);
       await expect(storefront.getByText("Client de démonstration")).toHaveCount(0);
+      await expect(storefront.locator("#producto a[href='#product-help']")).toBeVisible();
+      const footer = storefront.locator("footer");
+      await expect(footer).toHaveCSS("background-color", "rgb(245, 247, 243)");
+      await expect(footer.locator("a[href='/info/privacy']")).toBeVisible();
+      await expect(footer.locator("a[href='/info/terms']")).toBeVisible();
 
       runTestD1(`UPDATE offers SET manualFulfillment = 1 WHERE ${offer}`);
       await storefront.reload();

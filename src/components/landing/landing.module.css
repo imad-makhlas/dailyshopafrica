@@ -309,8 +309,8 @@
 .landing .publicPrice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin: 22px 0; }
 .landing .publicPrice strong { font-size: clamp(1.4rem, 3vw, 2rem); }
 .landing .publicPrice s, .landing .publicPrice small { color: var(--muted); }
-.landing .legalLinks { display: flex; flex-wrap: wrap; gap: 12px 22px; }
-.landing .legalLinks a { text-decoration: underline; }
+.landing .unavailable { display: grid; justify-items: start; gap: 5px; color: var(--muted); }
+.landing .unavailable a { color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .landing .storeSection > section { margin-bottom: clamp(36px, 6vw, 72px); }
 .landing .storeSection h2 { font-family: var(--display); font-size: clamp(1.6rem, 3.5vw, 2.5rem); color: var(--forest); margin-bottom: 12px; }
 .landing .storeSection :global(#commande) { max-width: 670px; margin-inline: auto; scroll-margin-block-start: 18px; }
@@ -378,6 +378,14 @@
 .landing footer { background: var(--forest); padding: 50px 0; color: white; }
 .landing footer .logo { color: white; }
 .landing footer p { font-size: .86rem; color: #e5efeb; margin-top: 16px; }
+.landing .publicFooter { background: #f5f7f3; border-top: 1px solid #e1e7de; color: #172f29; padding: 24px 0; }
+.landing .footerRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.landing .publicFooter .logo { color: #172f29; font-size: 1.25rem; }
+.landing .publicFooter .logo span { color: #4a6b5b; }
+.landing .footerBrand p { color: #52645b; margin-top: 3px; }
+.landing .legalLinks { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .86rem; }
+.landing .legalLinks a { padding-block: 5px; text-underline-offset: 3px; }
+.landing .legalLinks a:hover { text-decoration: underline; }
 
 .landing dialog {
   border: none;
@@ -497,6 +505,9 @@
   .landing .story li:last-child { margin-bottom: 0; }
   .landing summary { font-size: 1rem; padding: 17px 0; }
   .landing footer { padding: 32px 0 120px; }
+  .landing .publicFooter { padding: 20px 0; }
+  .landing:has(:global(#sticky)) .publicFooter { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .landing .footerRow { align-items: flex-start; flex-direction: column; gap: 9px; }
   .landing :global(#sticky) {
     position: fixed;
     bottom: 0;

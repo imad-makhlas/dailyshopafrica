@@ -222,6 +222,12 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
             searchLabel={section === "markets" ? "Rechercher un pays configuré" : "Rechercher dans la liste"} />
           <section className="admin-panel admin-editor">
             <div className="admin-panel-heading"><h3>{selected?.label ?? newRecordTitles[section as AdminSection]}</h3></div>
+            {editor.adcomboBlockers && <div className="mx-6 mt-5 rounded-lg border border-[var(--admin-accent-line)] bg-[var(--admin-accent)] px-4 py-3 text-sm">
+              <p className="font-semibold">Commande en ligne · AdCombo</p>
+              {editor.adcomboBlockers.length
+                ? <ul className="mt-1 list-disc space-y-1 pl-5">{editor.adcomboBlockers.map(message => <li key={message}>{message}</li>)}</ul>
+                : <p className="mt-1">Le formulaire de commande est activé pour cette offre.</p>}
+            </div>}
             <AdminForm key={`${section}:${id}`} section={section} recordId={selected?.value} fields={editor.fields}
               countryOptions={editor.countryOptions} />
             {editor.previewHref && <div className="flex flex-wrap gap-3 px-6 pb-6">

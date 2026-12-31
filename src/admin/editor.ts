@@ -4,6 +4,8 @@ import { campaignSchema, providerKeys, providerNames } from "@/domain/catalog";
 import { themeKeys } from "@/domain/product-theme";
 import { adminCatalog } from "@/admin/catalog-db";
 import { listMarketPresets, type MarketPreset } from "@/admin/market-presets";
+import { readListing } from "@/data/d1-catalog";
+import { adcomboCheckoutBlockers } from "@/integrations/checkout-mode";
 
 export const adminSections = {
   products: "Produits", categories: "Catégories", markets: "Pays", offers: "Offres & tarifs",
@@ -18,6 +20,7 @@ type Editor = {
   countryOptions?: MarketPreset[];
   previewHref?: string;
   publicHref?: string;
+  adcomboBlockers?: string[];
   missingDependency?: { title: string; message: string; section: AdminSection; action: string };
 };
 const option = (value: string, label: string = value) => ({ value, label });
@@ -100,6 +103,13 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       ]);
       const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
+      let adcomboBlockers: string[] | undefined;
+      if (row?.providerKey === "ADCOMBO") {
+        adcomboBlockers = adcomboCheckoutBlockers(row);
+        if (!await readListing(row.marketCode, row.productSlug)) {
+          adcomboBlockers.push("Pour afficher l’offre en boutique, publiez le produit et activez l’offre, le pays et le partenaire.");
+        }
+      }
       const configured = new Set(markets.map(({ code }) => code));
       const marketOptions = row
         ? markets.filter(({ code }) => code === row.marketCode).map(({ code, name }) => option(code, name))
@@ -111,6 +121,7 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
         ];
       return {
         records: records.map((entry) => option(entry.id, `${productNames.get(entry.productSlug) ?? entry.productSlug} · ${entry.marketCode.toUpperCase()}`)),
+        adcomboBlockers,
         missingDependency: !products.length
           ? { title: "Ajoutez un produit", message: "Créez une fiche produit avant de lui attribuer un tarif.", section: "products", action: "Ajouter un produit" }
           : !providers.length

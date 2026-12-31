@@ -19,6 +19,15 @@ export function adcomboApiKey() {
   return checkoutEnvironment()?.ADCOMBO_API_KEY?.trim() || undefined;
 }
 
+export function adcomboCheckoutBlockers(offer: Pick<Listing["offer"], "adcomboApi" | "externalId">) {
+  return [
+    !offer.adcomboApi && "Cochez « Autoriser l’envoi par l’API AdCombo pour cette offre » et enregistrez.",
+    !parseAdcomboOfferId(offer.externalId) && "Renseignez l’identifiant numérique de l’offre AdCombo.",
+    !adcomboApiKey() && "Ajoutez le secret ADCOMBO_API_KEY au Worker Cloudflare.",
+    checkoutEnvironment()?.ADCOMBO_LIVE_ENABLED !== "1" && "Définissez ADCOMBO_LIVE_ENABLED sur 1 dans les variables du Worker Cloudflare.",
+  ].filter((message): message is string => typeof message === "string");
+}
+
 export async function checkoutPreviewEnabled() {
   if (localDemoEnabled()) return true;
   if (checkoutEnvironment()?.LOCAL_CHECKOUT_PREVIEW !== "1") return false;
@@ -30,6 +39,5 @@ export async function checkoutMode(offer: Listing["offer"]): Promise<CheckoutMod
   if (await checkoutPreviewEnabled()) return "simulation";
   if (!usesD1()) return;
   if (isManualCodinafrica(offer)) return "codinafrica";
-  if (offer.provider === "ADCOMBO" && offer.adcomboApi && parseAdcomboOfferId(offer.externalId)
-    && checkoutEnvironment()?.ADCOMBO_LIVE_ENABLED === "1" && adcomboApiKey()) return "adcombo";
+  if (offer.provider === "ADCOMBO" && adcomboCheckoutBlockers(offer).length === 0) return "adcombo";
 }

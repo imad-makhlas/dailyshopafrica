@@ -98,7 +98,10 @@ export function ProductInformation({ product, purchase, buy, trigger, onChoose, 
         ? <PurchaseAction className={styles.buy} href={publicPurchase.href} buy={buy} trigger={trigger}>
           <Icon name="bag" />{product.copy.buy}
         </PurchaseAction>
-        : <p>{publicPurchase.unavailable}</p>}
+        : <div className={styles.unavailable}>
+          <p>{publicPurchase.unavailable}</p>
+          <a href="#product-help">{publicPurchase.help}</a>
+        </div>}
     </> : <>
       <BundleSelector product={product} purchase={purchase} onChoose={onChoose} />
       <ShippingSummary product={product} purchase={purchase} />
@@ -150,13 +153,21 @@ export function ProductFAQ({ faq }: { faq: NonNullable<LandingProduct["faq"]> })
 }
 
 export function LandingFooter({ product, publicPurchase }: ProductProps & { publicPurchase?: PublicPurchase }) {
+  if (publicPurchase) return <footer className={styles.publicFooter}><div className={`${styles.wrap} ${styles.footerRow}`}>
+    <div className={styles.footerBrand}>
+      <Logo />
+      {product.copy.footer.map(text => <p key={text}>{text}</p>)}
+    </div>
+    <div className={styles.legalLinks}>
+      <a href="#product-help">{publicPurchase.help}</a>
+      <Link href="/info/privacy">{publicPurchase.privacy}</Link>
+      <Link href="/info/terms">{publicPurchase.terms}</Link>
+    </div>
+  </div></footer>;
+
   return <footer><div className={styles.wrap}>
     <Logo />
     {product.copy.footer.map(text => <p key={text}>{text}</p>)}
-    {publicPurchase && <p className={styles.legalLinks}>
-      <Link href="/info/privacy">{publicPurchase.privacy}</Link>
-      <Link href="/info/terms">{publicPurchase.terms}</Link>
-    </p>}
   </div></footer>;
 }
 
