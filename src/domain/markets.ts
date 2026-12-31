@@ -50,10 +50,15 @@ export function currencyFractionDigits(currency: string) {
   return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 0;
 }
 
-export function formatPrice(amount: number, market: Pick<Market, "locale" | "currency">) {
-  if (market.currency === "XOF") return `${new Intl.NumberFormat(market.locale).format(amount)} FCFA`;
-  const formatter = new Intl.NumberFormat(market.locale, { style: "currency", currency: market.currency });
-  return formatter.format(amount / 10 ** currencyFractionDigits(market.currency));
+export function formatPrice(amount: number, { locale, currency }: Pick<Market, "locale" | "currency">) {
+  if (currency === "XOF") return `${new Intl.NumberFormat(locale).format(amount)} FCFA`;
+  const fractionDigits = currencyFractionDigits(currency);
+  const value = amount / 10 ** fractionDigits;
+  if (currency === "COP") {
+    const pesos = new Intl.NumberFormat(locale, { maximumFractionDigits: fractionDigits }).format(value);
+    return `${pesos} COP`;
+  }
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
 }
 
 export function formatOfferPrices({ price, previousPrice }: { price: number; previousPrice?: number | null }, market: Pick<Market, "locale" | "currency">) {
