@@ -103,10 +103,19 @@ test("header preferences select the market and remember the storefront language"
   await header.getByLabel("Language, English").click();
   await header.getByRole("button", { name: "Español" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacidad");
+  // The shared privacy page has no market. Check localized market names on its country links.
+  await header.getByLabel("País, Todos los países").click();
+  await header.getByRole("link", { name: "Costa de Marfil", exact: true }).click();
+  await expect(page).toHaveURL(/\/ci\/products$/);
   await expect(header.getByLabel("País, Costa de Marfil")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/info\/privacy$/);
   await header.getByLabel("Idioma, Español").click();
   await header.getByRole("button", { name: "Français" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confidentialité");
+  await header.getByLabel("Pays, Tous les pays").click();
+  await header.getByRole("link", { name: "Côte d’Ivoire", exact: true }).click();
+  await expect(page).toHaveURL(/\/ci\/products$/);
   await expect(header.getByLabel("Pays, Côte d’Ivoire")).toBeVisible();
   await expect(footer).toContainText("DailyShop Africa. Tous droits réservés.");
 });
@@ -242,9 +251,15 @@ test("mobile storefront fits the viewport and navigates to a product", async ({ 
 test("distinct campaign layouts share validated mock checkout", async ({ page }) => {
   await page.goto("/ci/landing/lampe-aura", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".campaign-editorial")).toBeVisible();
-  await page.goto("/ci/products/casque-studio?utm_source=demo&utm_campaign=studio", { waitUntil: "domcontentloaded" });
+  await page.goto("/ci/products/casque-studio?utm_source=demo&utm_campaign=studio");
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio\?utm_source=demo&utm_campaign=studio$/);
   await expect(page.locator(".campaign-feature")).toBeVisible();
+  // Exercise the interactive checkout once the campaign form is ready.
+  const quantity = page.getByLabel("Quantité");
+  await quantity.fill("2");
+  await expect(page.locator(".order-form output")).toHaveText("49 800 FCFA");
+  await quantity.fill("1");
+  await expect(page.locator(".order-form output")).toHaveText("24 900 FCFA");
   await page.getByLabel("Nom complet").fill("Client Démo");
   await page.getByLabel("Téléphone", { exact: true }).fill("abc");
   await page.getByLabel("Ville").fill("Abidjan");
@@ -319,6 +334,53 @@ test("mobile campaign photos expand and touch controls respect order limits", as
   await page.getByLabel("Quantité").fill("5");
   await expect(plus).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("mobile product actions share favorites, keep the order link reachable and reveal local terms", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/ci/products/enceinte-pocket");
+  const save = page.getByRole("button", { name: /Ajouter aux favoris · Enceinte Bluetooth Pocket/ });
+  await save.click();
+  await expect(page.getByRole("button", { name: /Retirer des favoris · Enceinte Bluetooth Pocket/ })).toHaveAttribute("aria-pressed", "true");
+  const order = page.getByRole("link", { name: "Commander", exact: true });
+  await expect(order).toBeInViewport();
+  await order.click();
+  await expect(page.locator("#commande")).toBeFocused();
+  await expect(order).not.toBeInViewport();
+  const delivery = page.locator("details").filter({ hasText: "Conditions de livraison" });
+  await delivery.locator("summary").click();
+  await expect(delivery.locator("p")).toContainText("La livraison");
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await expect(order).toBeInViewport();
+  await order.click();
+  await expect(page.locator("#commande")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.goto("/favorites");
+  await expect(page.getByRole("link", { name: /Enceinte Bluetooth Pocket/ })).toBeVisible();
+});
+
+test("mobile checkout keeps contact details typed while scripts are loading", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let resume!: () => void;
+  const ready = new Promise<void>(resolve => { resume = resolve; });
+  await page.route(/\/_next\/static\/.*\.js(\?|$)/, async route => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto("/ci/landing/casque-studio", { waitUntil: "commit" });
+  const name = page.getByLabel("Nom complet");
+  const phone = page.getByLabel("Téléphone", { exact: true });
+  try {
+    await name.fill("Client Démo");
+    await phone.fill("0100000000");
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("load");
+  await page.getByRole("button", { name: "Ajouter une unité" }).click();
+  await expect(page.getByLabel("Quantité")).toHaveValue("2");
+  await expect(name).toHaveValue("Client Démo");
+  await expect(phone).toHaveValue("0100000000");
 });
 
 test("product color extraction excludes the backdrop and campaign text stays legible", () => {

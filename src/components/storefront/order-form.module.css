@@ -36,8 +36,8 @@
 .quantity button { display: none; }
 
 @media (max-width: 740px) {
-  .form[data-embedded] { margin-top: 14px; gap: 16px; }
-  .form[data-embedded] .deliveryNote { font-size: .84rem; color: #50655e; opacity: 1; }
+  .form[data-embedded] { margin-top: 10px; gap: 18px; }
+  .form[data-embedded] .deliveryNote { font-size: .81rem; line-height: 1.55; color: #50655e; opacity: 1; }
   .form[data-embedded] .fields :global(.field) { font-size: .9rem; gap: 6px; }
   .form[data-embedded] .fields input { border-radius: 10px; }
   .form[data-embedded] .quantity { grid-template-columns: 1fr auto; align-items: center; }
@@ -51,6 +51,10 @@
     min-height: 44px; border: 0; font-weight: 650; padding: 0; text-align: center; appearance: textfield;
   }
   .quantity input::-webkit-inner-spin-button, .quantity input::-webkit-outer-spin-button { appearance: none; }
-  .form[data-embedded] .prices { padding-top: 16px; }
+  .form[data-embedded] .prices { padding: 15px; border: 0; border-radius: 13px; background: var(--wash); }
+  .form[data-embedded] .prices dt { font-size: .9rem; }
+  .form[data-embedded] .prices dd { text-align: right; overflow-wrap: anywhere; }
+  .form[data-embedded] .prices output { font-size: 1.22rem; letter-spacing: -.035em; }
+  .form[data-embedded] .fields input:focus-visible { outline-offset: 0; outline-color: var(--accent-ink); }
   .form[data-embedded] .submit { min-height: 54px; border-radius: 12px; }
 }

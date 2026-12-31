@@ -1,7 +1,7 @@
 import { extractProductColor } from "@/domain/product-theme";
 
-// Check the outer eighth of the shot before trimming any white space on mobile.
-export function hasWhiteBackdrop(image: HTMLImageElement) {
+// A white or transparent perimeter lets the product sit on the campaign backdrop.
+export function hasStudioBackdrop(image: HTMLImageElement) {
   try {
     const canvas = document.createElement("canvas");
     const size = 24;
@@ -10,14 +10,19 @@ export function hasWhiteBackdrop(image: HTMLImageElement) {
     if (!context) return false;
     context.drawImage(image, 0, 0, size, size);
     const pixels = context.getImageData(0, 0, size, size).data;
+    let transparent = 0;
+    let white = 0;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        if (x >= 3 && y >= 3 && x < size - 3 && y < size - 3) continue;
+        if (x && y && x < size - 1 && y < size - 1) continue;
         const i = (y * size + x) * 4;
-        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) < 243) return false;
+        if (pixels[i + 3] < 32) transparent++;
+        else if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) >= 243) white++;
       }
     }
-    return true;
+    // Tight cutouts can touch the edges, unlike a solid studio background.
+    const perimeter = 4 * (size - 1);
+    return transparent >= perimeter * .4 || white >= perimeter * .95;
   } catch {
     return false;
   }

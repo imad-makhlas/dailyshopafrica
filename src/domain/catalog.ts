@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { campaignPreviewSchema } from "./campaign-preview";
 import { themeColorPattern, themeKeys, type ThemeOverrides } from "./product-theme";
 import { isProductVideo, legacyProductMediaPattern, productPhotoKeyPattern, productPhotoPrefix } from "./product-photos";
 
@@ -91,6 +92,7 @@ export const campaignSchema = z.object({
   benefits: z.array(z.string().max(300)).max(6).optional(),
   mobileOrder: z.enum(["DETAILS", "ORDER"]).optional(),
   motion: z.boolean().optional(),
+  preview: campaignPreviewSchema.optional(),
 });
 export type Campaign = z.infer<typeof campaignSchema>;
 

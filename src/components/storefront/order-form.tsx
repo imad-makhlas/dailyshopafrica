@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useCallback, useId, useState } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { submitOrder } from "./order-actions";
 import { Button } from "@/components/ui/button";
@@ -28,13 +28,28 @@ export function OrderForm({ market, unitPrice, slug, reference, attribution, cop
     initialState,
   );
   const [fields, setFields] = useState({ name: "", phone: "", address: "", city: "", quantity: "1" });
+  // A customer can type into the server-rendered form before React takes over.
+  const captureInitialFields = useCallback((form: HTMLFormElement | null) => {
+    if (!form) return;
+    const values = new FormData(form);
+    const initial = {
+      name: String(values.get("name") ?? ""),
+      phone: String(values.get("phone") ?? ""),
+      address: String(values.get("address") ?? ""),
+      city: String(values.get("city") ?? ""),
+      quantity: String(values.get("quantity") ?? "1"),
+    };
+    if (initial.name || initial.phone || initial.address || initial.city || initial.quantity !== "1") {
+      setFields(initial);
+    }
+  }, []);
   const setField = (name: keyof typeof fields, value: string) => setFields((previous) => ({ ...previous, [name]: value }));
   const entries = Object.entries(attribution);
   const hints = placeholders[market.code];
   const quantity = orderQuantitySchema.safeParse(fields.quantity);
   const quantityId = useId();
   const count = quantity.success ? quantity.data : undefined;
-  return <form action={action} className={`order-form ${styles.form}`} data-embedded={embedded ? "" : undefined}>
+  return <form ref={captureInitialFields} action={action} className={`order-form ${styles.form}`} data-embedded={embedded ? "" : undefined}>
     <input type="hidden" name="reference" value={reference} />
     {entries.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
     <p className={styles.deliveryNote}>{demo ? copy.previewNote : manual ? copy.deliveryNote : copy.adcomboNote}

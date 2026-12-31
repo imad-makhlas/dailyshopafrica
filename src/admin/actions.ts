@@ -10,6 +10,7 @@ import { getMarketPreset } from "@/admin/market-presets";
 import { usesD1 } from "@/data/d1";
 import { saveCatalogMedia } from "@/data/product-photos";
 import { campaignSchema, colorSchema, isCampaignVideo, providerKeys, type Media } from "@/domain/catalog";
+import { readCampaignPreviewFields } from "@/domain/campaign-preview";
 import { isProductVideo } from "@/domain/product-photos";
 import { parseAdcomboOfferId } from "@/domain/order";
 import { themeKeys } from "@/domain/product-theme";
@@ -41,7 +42,8 @@ const fields = z.discriminatedUnion("section", [
     photoColor: optionalColor,
     details: z.string().trim().max(1500), benefits: z.string().max(1812),
     mobileOrder: z.enum(["DETAILS", "ORDER"]), motion: checked,
-  }).extend(campaignSchema.pick({ layout: true, title: true, subtitle: true, intro: true, actionLabel: true, font: true }).shape),
+    layout: z.enum(["EDITORIAL", "FEATURE", "PREVIEW_V2"]),
+  }).extend(campaignSchema.pick({ title: true, subtitle: true, intro: true, actionLabel: true, font: true }).shape),
 ]);
 
 export type AdminState = { message?: string; success?: boolean; media?: string[]; photoColor?: string };
@@ -69,6 +71,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   const db = adminCatalog();
   let savedMedia: string[] | undefined;
   let photoColor: string | undefined;
+  let createdPreview: string | undefined;
 
   try {
     switch (data.data.section) {
@@ -148,7 +151,15 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
           const value = formData.get(`theme-${key}`);
           return typeof value === "string" && value.trim() ? [[key, value.trim()]] : [];
         }));
-        const parsed = campaignSchema.safeParse({ ...data.data, theme, details: details || undefined, benefits: lines(benefits) });
+        const isPreview = data.data.layout === "PREVIEW_V2";
+        const preview = isPreview ? readCampaignPreviewFields(formData) : undefined;
+        if (preview && !preview.success) {
+          return { message: "Vérifiez les packs, les frais de livraison et les champs de la V2. Chaque ligne doit suivre le format indiqué." };
+        }
+        const parsed = campaignSchema.safeParse({
+          ...data.data, layout: isPreview ? "EDITORIAL" : data.data.layout,
+          preview: preview?.data, theme, details: details || undefined, benefits: lines(benefits),
+        });
         if (!parsed.success) return { message: "Vérifiez les couleurs hexadécimales et les détails de la campagne." };
         const result = await saveCatalogMedia(campaignMedia, formData);
         if ("message" in result) return result;
@@ -159,11 +170,13 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
         }));
         if (video) media.push({ src: video, alt: title, kind: "VIDEO" });
         const config = { ...parsed.data, media };
-        if (!(await db.saveCampaign(recordId ?? randomUUID(), offerId, slug, config, published, Boolean(recordId)))) {
+        const campaignId = recordId ?? randomUUID();
+        if (!(await db.saveCampaign(campaignId, offerId, slug, config, published && !isPreview, Boolean(recordId)))) {
           return { message: "L’offre est introuvable ou ce slug est déjà utilisé dans ce pays." };
         }
         savedMedia = result.paths;
         photoColor = primary ? analyzedColor : undefined;
+        if (isPreview && !recordId) createdPreview = campaignId;
         break;
       }
     }
@@ -184,6 +197,7 @@ export async function saveAdminRecord(_state: AdminState, formData: FormData): P
   revalidatePath("/[country]", "layout");
   revalidatePath("/[country]/products/[slug]", "page");
   revalidatePath("/[country]/landing/[slug]", "page");
+  if (createdPreview) redirect(`/admin?section=campaigns&id=${encodeURIComponent(createdPreview)}`);
   if (data.data.section === "markets" && !data.data.recordId) redirect(`/admin?section=markets&id=${data.data.code}`);
   return { message: "Modifications enregistrées.", success: true, media: savedMedia, photoColor };
 }

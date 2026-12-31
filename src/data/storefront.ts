@@ -73,8 +73,10 @@ export async function getCatalogCards(filters: CatalogFilters, code?: string) {
 }
 
 function parseCampaignConfig(config: string) {
-  return campaignSchema.safeParse(JSON.parse(config));
+  return publicCampaignSchema.safeParse(JSON.parse(config));
 }
+
+const publicCampaignSchema = campaignSchema.refine(campaign => !campaign.preview);
 
 export const getPublishedCampaignSlug = cache(async (code: string, listing: Listing) => {
   if (!usesD1()) {
@@ -119,6 +121,6 @@ export const getCampaign = cache(async (code: string, slug: string) => {
   }
   const result = await readCampaign(code, slug);
   if (!result) return;
-  const config = campaignSchema.safeParse(result.config);
+  const config = publicCampaignSchema.safeParse(result.config);
   return config.success ? { listing: result.listing, campaign: config.data } : undefined;
 });

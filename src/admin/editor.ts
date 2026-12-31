@@ -16,6 +16,7 @@ type Editor = {
   records: RecordLink[];
   fields: AdminField[];
   countryOptions?: MarketPreset[];
+  previewHref?: string;
   missingDependency?: { title: string; message: string; section: AdminSection; action: string };
 };
 const option = (value: string, label: string = value) => ({ value, label });
@@ -141,8 +142,11 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
       const productNames = new Map(products.map(({ slug, name }) => [slug, name]));
       const row = records.find((entry) => entry.id === id);
       const config = campaignSchema.safeParse(row?.config).data;
+      const preview = config?.preview;
       const overrides = { background: config?.background, foreground: config?.foreground, ...config?.theme };
+      const lines = (entries?: readonly (readonly string[])[]) => entries?.map(entry => entry.join(" | ")).join("\n");
       return {
+        previewHref: row && preview ? `/admin/campaigns/${encodeURIComponent(row.id)}/preview` : undefined,
         records: records.map((entry) => option(entry.id, `${entry.slug} · ${entry.marketCode.toUpperCase()}`)),
         missingDependency: offers.length ? undefined : {
           title: "Ajoutez une offre", message: "Chaque page de campagne est liée à une offre.",
@@ -151,25 +155,41 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
         fields: [
           { name: "offerId", label: "Offre", value: row?.offerId, options: offers.filter(({ id }) => !row || id === row.offerId).map(({ id, productSlug, marketCode }) => option(id, `${productNames.get(productSlug) ?? productSlug} · ${marketCode.toUpperCase()}`)) },
           { name: "slug", label: "Slug de campagne", value: row?.slug },
-          { name: "layout", label: "Mise en page", value: config?.layout, options: [option("EDITORIAL", "Éditoriale"), option("FEATURE", "Produit")] },
+          { name: "layout", label: "Mise en page", value: preview ? "PREVIEW_V2" : config?.layout,
+            options: [option("EDITORIAL", "Éditoriale"), option("FEATURE", "Produit"), option("PREVIEW_V2", "Landing V2 · aperçu privé")] },
           { name: "title", label: "Titre", value: config?.title },
           { name: "subtitle", label: "Sous-titre", value: config?.subtitle, optional: true },
           { name: "intro", label: "Texte d’introduction", value: config?.intro, type: "textarea" },
           { name: "actionLabel", label: "Texte du bouton", value: config?.actionLabel },
-          { name: "font", label: "Police", value: config?.font, options: [option("SANS", "Inter"), option("SERIF", "Georgia")] },
+          { name: "font", label: "Police", value: config?.font ?? "SANS", options: [option("SANS", "Inter"), option("SERIF", "Georgia")], legacyOnly: true },
           { name: "campaignMedia", label: "Photos propres à la campagne", type: "media", optional: true,
             value: config?.media?.filter(({ kind }) => kind === "IMAGE").map(({ src }) => src).join("\n"),
             photoColor: config?.media?.find(({ kind }) => kind === "IMAGE")?.photoColor },
-          { name: "video", label: "Lien vidéo MP4 ou WebM", value: config?.media?.find(({ kind }) => kind === "VIDEO")?.src, optional: true },
-          { name: "details", label: "Détails propres à la campagne", type: "textarea", value: config?.details, optional: true },
+          { name: "video", label: "Lien vidéo MP4 ou WebM", value: config?.media?.find(({ kind }) => kind === "VIDEO")?.src, optional: true, legacyOnly: true },
+          { name: "details", label: "Détails propres à la campagne", type: "textarea", value: config?.details, optional: true, legacyOnly: true },
           { name: "benefits", label: "Avantages propres à la campagne (un par ligne)", type: "textarea",
             value: config?.benefits?.join("\n"), placeholder: "Titre | Précision facultative", optional: true },
-          { name: "mobileOrder", label: "Première section sur mobile", value: config?.mobileOrder ?? "DETAILS", options: [option("DETAILS", "Détails du produit"), option("ORDER", "Formulaire")] },
-          { name: "motion", label: "Animer l’entrée du visuel", type: "checkbox", value: config?.motion },
+          { name: "mobileOrder", label: "Première section sur mobile", value: config?.mobileOrder ?? "DETAILS", options: [option("DETAILS", "Détails du produit"), option("ORDER", "Formulaire")], legacyOnly: true },
+          { name: "motion", label: "Animer l’entrée du visuel", type: "checkbox", value: config?.motion, legacyOnly: true },
+          { name: "previewPayment", label: "Mode de paiement affiché", value: preview?.payment, placeholder: "Ex. Pago contra entrega", previewOnly: true },
+          { name: "previewShipping", label: "Livraison du premier pack", type: "number", value: preview?.shipping ?? 0, previewOnly: true },
+          { name: "previewBundles", label: "Autres packs (quantité | prix | livraison)", type: "textarea",
+            value: lines(preview?.bundles.map(pack => [pack.quantity, pack.price, pack.shipping].map(String))),
+            placeholder: "3 | 33800000 | 0", optional: true, previewOnly: true },
+          { name: "previewFields", label: "Champs fictifs (libellé | exemple)", type: "textarea",
+            value: lines(preview?.sampleFields), placeholder: "Nombre completo | Andrea Pérez", previewOnly: true },
+          ...([
+            ["previewIngredients", "Ingrédients", preview?.ingredients],
+            ["previewSpecifications", "Caractéristiques", preview?.specifications],
+            ["previewUsage", "Mode d’emploi", preview?.usage],
+            ["previewFaq", "Questions fréquentes", preview?.faq],
+          ] as const).map(([name, label, entries]) => ({
+            name, label: label + " (titre | texte)", value: lines(entries), type: "textarea" as const, optional: true, previewOnly: true,
+          })),
           ...themeKeys.map((key) => ({
             name: `theme-${key}`, label: themeLabels[key], value: overrides[key], placeholder: "#123456", optional: true, themeOption: true,
           })),
-          { name: "published", label: "Publiée", type: "checkbox", value: row?.published },
+          { name: "published", label: "Publiée", type: "checkbox", value: row?.published, legacyOnly: true },
         ],
       };
     }

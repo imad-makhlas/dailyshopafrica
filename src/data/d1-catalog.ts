@@ -185,3 +185,16 @@ export async function readCampaign(code: string, slug: string) {
   `).bind(code, slug).first<ListingRow & { config: string }>();
   return row ? { listing: toListing(row), config: JSON.parse(row.config) as unknown } : undefined;
 }
+
+export async function readAdminCampaign(id: string) {
+  const row = await getD1().prepare(`
+    SELECT ${listingFields}, ${marketFields}, l.slug AS campaignSlug, l.config
+    FROM campaigns l
+    JOIN offers o ON o.id = l.offerId AND o.marketCode = l.marketCode
+    JOIN markets m ON m.code = o.marketCode
+    JOIN products p ON p.slug = o.productSlug
+    JOIN categories c ON c.slug = p.categorySlug
+    WHERE l.id = ?
+  `).bind(id).first<InternationalRow & { campaignSlug: string; config: string }>();
+  return row ? { ...toMarketListing(row), slug: row.campaignSlug, config: JSON.parse(row.config) as unknown } : undefined;
+}

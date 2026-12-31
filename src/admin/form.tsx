@@ -22,6 +22,8 @@ export type AdminField = {
   photoColor?: string;
   themeOption?: boolean;
   placeholder?: string;
+  previewOnly?: boolean;
+  legacyOnly?: boolean;
 };
 
 const initialState: AdminState = {};
@@ -40,8 +42,10 @@ const formGroups: Record<string, { label: string; names: string[] }[]> = {
     { label: "Mise en avant", names: ["popular", "isNew"] },
   ],
   campaigns: [
-    { label: "Page et contenu", names: ["offerId", "slug", "title", "subtitle", "intro", "actionLabel", "details", "benefits"] },
-    { label: "Présentation", names: ["layout", "font", "campaignMedia", "video", "mobileOrder", "motion", "published"] },
+    { label: "Page et contenu", names: ["offerId", "slug", "layout", "title", "subtitle", "intro", "actionLabel", "details", "benefits"] },
+    { label: "Présentation", names: ["font", "campaignMedia", "video", "mobileOrder", "motion", "published"] },
+    { label: "Commande de démonstration", names: ["previewPayment", "previewShipping", "previewBundles", "previewFields"] },
+    { label: "Sections de la V2", names: ["previewIngredients", "previewSpecifications", "previewUsage", "previewFaq"] },
   ],
 };
 
@@ -50,6 +54,8 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
 }) {
   const [countryCode, setCountryCode] = useState("");
   const [offerCountry, setOfferCountry] = useState("");
+  const [layout, setLayout] = useState(fields.find(field => field.name === "layout")?.value ?? "EDITORIAL");
+  const isPreview = layout === "PREVIEW_V2";
   const country = countryOptions?.find(({ code }) => code === countryCode);
   const mediaField = fields.find(({ type }) => type === "media");
   const [photos, setPhotos] = useState<AdminPhoto[]>(() => {
@@ -82,7 +88,10 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
     }
     return result;
   }, initialState);
-  const renderField = ({ name, label, type, options, value, locked, optional, singlePhoto, placeholder }: AdminField) => {
+  const renderField = ({ name, label, type, options, value, locked, optional, singlePhoto, placeholder, previewOnly, legacyOnly }: AdminField) => {
+    if (previewOnly && !isPreview) return null;
+    if (legacyOnly && isPreview) return <input key={name} type="hidden" name={name}
+      value={typeof value === "string" ? value : ""} />;
     if (countryOptions && name === "code") return <AdminCountryPicker key={name} name={name} label="Pays ou territoire"
       options={countryOptions.map(({ code, name }) => ({ value: code, label: `${name} (${code.toUpperCase()})` }))}
       value={countryCode} onChange={setCountryCode} />;
@@ -97,7 +106,8 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
     const defaultValue = fromCountry ? country?.[fromCountry] : typeof value === "boolean" ? undefined : value;
     const wide = type === "textarea" || name === "name" || name === "title";
     return <label className={wide ? "field admin-field-wide" : "field"} key={fromCountry ? name + "-" + countryCode : name}>{label}
-      {options ? <select name={name} required={!optional} defaultValue={defaultValue}>
+      {options ? <select name={name} required={!optional} defaultValue={defaultValue}
+        onChange={name === "layout" ? event => setLayout(event.target.value) : undefined}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select> : type === "textarea"
         ? <textarea name={name} defaultValue={defaultValue} required={!optional} placeholder={placeholder} />
@@ -106,11 +116,17 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
   };
   const themeOptions = fields.filter(({ themeOption }) => themeOption);
   const mainFields = fields.filter(({ themeOption }) => !themeOption);
-  const groups = formGroups[section] ?? [];
+  const groups = (formGroups[section] ?? []).filter(group =>
+    group.names.some(name => mainFields.some(field => field.name === name && (!field.previewOnly || isPreview))),
+  );
   const ungrouped = mainFields.filter(({ name }) => !groups.some((group) => group.names.includes(name)));
   return <form className="admin-form" action={action}>
     <input type="hidden" name="section" value={section} />
     {recordId && <input type="hidden" name="recordId" value={recordId} />}
+    {isPreview && <p className="muted admin-field-wide">
+      La V2 s’ouvre depuis l’administration après enregistrement. La commande utilise des données fictives.
+      Le premier pack reprend le tarif de l’offre. Saisissez les montants en unité minimale, comme dans Offres &amp; tarifs.
+    </p>}
     {groups.map(({ label, names }) => <fieldset key={label} className="admin-form-group admin-field-wide">
       <legend>{label}</legend>
       <div className="admin-fields-grid">{names.map((name) => {

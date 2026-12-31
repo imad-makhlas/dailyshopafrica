@@ -64,6 +64,10 @@ const es: typeof fr = {
 
 const infoCopy = { fr, en, es };
 
+export async function getSupportCopy() {
+  return infoCopy[await getStorefrontLanguage()];
+}
+
 export async function StoreInfo({ info, market }: { info: string; market?: Market }) {
   const [title, language, t] = await Promise.all([getInfoTitle(info), getStorefrontLanguage(), getStorefrontCopy()]);
   const copy = infoCopy[language];
