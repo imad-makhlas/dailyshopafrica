@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Use the original artwork at its supplied aspect ratio. */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { StorefrontDocumentLanguage } from "@/components/storefront/document-language";
 import { samplePhotoColor } from "@/lib/photo-color";
 import { ProductGallery } from "./gallery";
 import { LandingIcons, Icon } from "./icons";
@@ -13,11 +14,13 @@ import { landingPalette } from "./theme";
 
 type ProductProps = { product: LandingProduct };
 
-function Logo() {
-  return <a href="#inicio" className={styles.logo}>DailyShop<span>.</span></a>;
+function Logo({ href }: { href: string }) {
+  return <Link href={href} prefetch={false} className={styles.logo}>DailyShop<span>.</span></Link>;
 }
 
-export function LandingHeader({ product, buy, publicPurchase }: ProductProps & { buy: () => void; publicPurchase?: PublicPurchase }) {
+export function LandingHeader({ product, homeHref, buy, publicPurchase }: ProductProps & {
+  homeHref: string; buy: () => void; publicPurchase?: PublicPurchase;
+}) {
   const { copy, banner, country, ingredients, specifications, usage, faq } = product;
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -45,7 +48,7 @@ export function LandingHeader({ product, buy, publicPurchase }: ProductProps & {
         onClick={() => setOpen(value => !value)}>
         <Icon name={open ? "x" : "menu"} />
       </button>
-      <Logo />
+      <Logo href={homeHref} />
       <nav id="nav" className={open ? styles.show : undefined}>
         <a href="#producto">{copy.product}</a>
         {ingredients && <a href="#ingredientes">{ingredients.nav}</a>}
@@ -152,26 +155,31 @@ export function ProductFAQ({ faq }: { faq: NonNullable<LandingProduct["faq"]> })
   </section>;
 }
 
-export function LandingFooter({ product, links, helpHref }: ProductProps & { links?: FooterLinks; helpHref: string }) {
+export function LandingFooter({ product, homeHref, links, helpHref }: ProductProps & {
+  homeHref: string; links?: FooterLinks; helpHref: string;
+}) {
   if (links) return <footer className={styles.publicFooter}><div className={`${styles.wrap} ${styles.footerRow}`}>
     <div className={styles.footerBrand}>
-      <Logo />
+      <Logo href={homeHref} />
       {product.copy.footer.map(text => <p key={text}>{text}</p>)}
     </div>
     <div className={styles.legalLinks}>
       <a href={helpHref}>{links.help}</a>
-      <Link href="/info/privacy">{links.privacy}</Link>
-      <Link href="/info/terms">{links.terms}</Link>
+      <Link href="/info/privacy" prefetch={false}>{links.privacy}</Link>
+      <Link href="/info/terms" prefetch={false}>{links.terms}</Link>
     </div>
   </div></footer>;
 
   return <footer><div className={styles.wrap}>
-    <Logo />
+    <Logo href={homeHref} />
     {product.copy.footer.map(text => <p key={text}>{text}</p>)}
   </div></footer>;
 }
 
-export function MasterLanding({ product, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent }: ProductProps & {
+export function MasterLanding({
+  product, homeHref = "/", marketLocale, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent, recommendations,
+}: ProductProps & {
+  homeHref?: string; marketLocale?: string; recommendations?: ReactNode;
   publicPurchase?: PublicPurchase; bundleCheckout?: BundleCheckout; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(0);
@@ -182,12 +190,6 @@ export function MasterLanding({ product, publicPurchase, bundleCheckout, gallery
   const saveTrigger = useCallback((element: HTMLElement | null) => { trigger.current = element; }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const language = product.contentLanguage ?? product.locale;
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.lang;
-    root.lang = language;
-    return () => { root.lang = previous; };
-  }, [language]);
 
   function buy() {
     if (!dialog.current) return;
@@ -204,8 +206,9 @@ export function MasterLanding({ product, publicPurchase, bundleCheckout, gallery
   const theme = Object.fromEntries(Object.entries({ ...palette, flag: product.country.flag })
     .map(([key, value]) => [`--${key}`, value])) as CSSProperties;
   return <div id="inicio" lang={language} className={styles.landing} style={theme}>
+    <StorefrontDocumentLanguage language={language} marketLocale={marketLocale} />
     <LandingIcons />
-    <LandingHeader product={product} buy={buy} publicPurchase={publicPurchase} />
+    <LandingHeader product={product} homeHref={homeHref} buy={buy} publicPurchase={publicPurchase} />
     <main id="contenu">
       <section className={`${styles.wrap} ${styles.hero}`} id="producto">
         <ProductGallery product={product} extras={galleryExtras} onPhoto={handlePhoto} />
@@ -217,9 +220,13 @@ export function MasterLanding({ product, publicPurchase, bundleCheckout, gallery
       {product.specifications && <ProductIngredients story={product.specifications} id="especificaciones" />}
       {product.usage && <ProductUsage story={product.usage} />}
       {product.faq && <ProductFAQ faq={product.faq} />}
-      {supportingContent && <div className={`${styles.wrap} ${styles.storeSection}`}>{supportingContent}</div>}
+      {(supportingContent || recommendations) && <div className={`${styles.wrap} ${styles.storeSection}`}>
+        {supportingContent}
+        {recommendations}
+      </div>}
     </main>
-    <LandingFooter product={product} links={product.footerLinks ?? publicPurchase} helpHref={supportingContent ? "#product-help" : "/help"} />
+    <LandingFooter product={product} homeHref={homeHref} links={product.footerLinks ?? publicPurchase}
+      helpHref={supportingContent ? "#product-help" : "/help"} />
     {(!publicPurchase || publicPurchase.href) &&
       <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} publicPurchase={publicPurchase} />}
     {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} checkout={bundleCheckout} />}

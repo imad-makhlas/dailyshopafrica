@@ -5,7 +5,8 @@ import { getStorefrontCopy, getStorefrontLanguage } from "@/data/storefront-lang
 import type { Category } from "@/domain/catalog";
 import { marketNameInLanguage, type Market } from "@/domain/markets";
 import { MarketFlag } from "./market-flag";
-import { StorefrontDocumentLanguage, StorePreferences } from "./store-preferences";
+import { StorefrontDocumentLanguage } from "./document-language";
+import { StorePreferences } from "./store-preferences";
 import { StoreTabs } from "./mobile-tabs";
 import { StoreSearch } from "./store-search";
 import { FooterGroup } from "./footer-group";

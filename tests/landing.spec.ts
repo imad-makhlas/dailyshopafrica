@@ -131,8 +131,7 @@ test.describe("DailyShop campaign preview", () => {
     await page.locator("#questions summary").last().click();
     await expect(page.locator("#questions details[open] p")).toContainText("$338.000 COP");
     await expect(page.locator("#formula details[open]")).toHaveCount(1);
-    await page.locator("footer a[href='#inicio']").click();
-    await expect(page).toHaveURL(/#inicio$/);
+    await expect(page.locator("header").getByRole("link", { name: "DailyShop." })).toHaveAttribute("href", "/");
     for (const width of [360, 380, 390, 430, 768, 850, 851, 1050, 1051, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(nav).toBeVisible({ visible: width > 850 });
@@ -143,5 +142,14 @@ test.describe("DailyShop campaign preview", () => {
     await expect(page.locator("#checkout")).toBeVisible();
     await page.locator("#checkout > [data-close]").click();
     await expect(page.locator("#checkout")).not.toBeVisible();
+    await page.locator("footer").getByRole("link", { name: "Privacidad", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacidad");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "es-CO");
+    await page.locator("footer").getByRole("link", { name: "DailyShop." }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
   });
 });

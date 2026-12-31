@@ -4,22 +4,11 @@ import Link from "next/link";
 import { Check, ChevronDown, Globe, Type } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Market } from "@/domain/markets";
-import { languageFromLocale, storefrontLanguages, storefrontMarketLanguageCookie, type StorefrontCopy, type StorefrontLanguage } from "@/domain/storefront-copy";
+import { storefrontLanguages, type StorefrontCopy, type StorefrontLanguage } from "@/domain/storefront-copy";
 import { setStorefrontLanguage } from "./language-action";
 import { MarketFlag } from "./market-flag";
 
 type MarketOption = Pick<Market, "code" | "name">;
-
-export function StorefrontDocumentLanguage({ language, marketLocale }: { language: StorefrontLanguage; marketLocale?: string }) {
-  useEffect(() => {
-    document.documentElement.lang = language;
-    const marketLanguage = languageFromLocale(marketLocale);
-    if (marketLanguage) {
-      document.cookie = `${storefrontMarketLanguageCookie}=${marketLanguage}; Path=/; SameSite=Lax`;
-    }
-  }, [language, marketLocale]);
-  return null;
-}
 
 export function StorePreferences({ market, markets, language, copy }: {
   market?: MarketOption;

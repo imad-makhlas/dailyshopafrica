@@ -52,7 +52,9 @@ export async function generateMetadata({ params }: PageProps<"/[country]/landing
 export default async function Landing({ params, searchParams }: PageProps<"/[country]/landing/[slug]">) {
   const { country, slug } = await params;
   const result = await resolveLanding(country, slug);
-  if (result.kind === "preview") return <MasterLanding key={result.preview.id} product={result.preview} />;
+  if (result.kind === "preview") {
+    return <MasterLanding key={result.preview.id} product={result.preview} marketLocale={result.preview.locale} />;
+  }
   const [market, query] = await Promise.all([requireMarket(country), searchParams]);
   const attribution = readAttribution(key => query[key]);
   return <ProductPresentation listing={result.listing} campaign={result.campaign} design={result.design}
