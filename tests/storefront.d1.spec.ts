@@ -91,6 +91,11 @@ test("market languages follow the visitor across the storefront and respect an e
     await page.getByRole("button", { name: "English", exact: true }).click();
     await page.goto("/co/products");
     await page.reload();
+    await expect(page.getByRole("heading", { name: "Todos los productos", exact: true })).toBeVisible();
+    await page.locator(".store-preference-language summary").click();
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
+    await page.reload();
     await expect(page.getByRole("heading", { name: "All products", exact: true })).toBeVisible();
   } finally {
     executeLocalD1("DELETE FROM markets WHERE code IN ('co', 'gb')");

@@ -1,6 +1,6 @@
 import type { ProviderKey } from "@/domain/catalog";
 import type { Attribution, OrderFormState } from "@/domain/order";
-import { formatPrice } from "@/domain/markets";
+import { currencyFractionDigits, formatPrice } from "@/domain/markets";
 import type { IconName } from "./icons";
 import type { LandingPhotoTheme } from "./theme";
 
@@ -21,7 +21,7 @@ export type Bundle = {
   subtitle: string;
   units: string;
   contents: string;
-  // Whole currency units, separate from D1's minor-unit offer prices.
+  // Amounts use minor units unless the landing declares bundlePriceUnit.
   price: number;
   shipping: number;
 };
@@ -74,7 +74,7 @@ export type LandingProduct = {
   locale: string;
   contentLanguage?: string;
   currency: string;
-  currencySymbol?: string;
+  bundlePriceUnit?: "major";
   theme: LandingTheme;
   photoTheme?: LandingPhotoTheme;
   themeColor: string;
@@ -106,11 +106,12 @@ export function productName(product: LandingProduct) {
   return [product.title, product.variant].filter(Boolean).join(" ");
 }
 
+export function bundlePriceInMinorUnits(amount: number, product: LandingProduct) {
+  return product.bundlePriceUnit === "major" ? amount * 10 ** currencyFractionDigits(product.currency) : amount;
+}
+
 export function purchaseSummary(product: LandingProduct, pack: Bundle) {
-  const formatter = new Intl.NumberFormat(product.locale);
-  const money = (n: number) => product.currencySymbol === undefined
-    ? formatPrice(n, product)
-    : product.currencySymbol + formatter.format(n);
+  const money = (amount: number) => formatPrice(bundlePriceInMinorUnits(amount, product), product);
   return {
     pack,
     price: money(pack.price),

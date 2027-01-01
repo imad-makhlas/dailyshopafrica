@@ -1,7 +1,7 @@
 import "server-only";
-import type { LandingProduct } from "@/components/landing/types";
+import { bundlePriceInMinorUnits, type LandingProduct } from "@/components/landing/types";
 import type { Listing } from "@/domain/catalog";
-import { currencyFractionDigits, type Market } from "@/domain/markets";
+import type { Market } from "@/domain/markets";
 import { storefrontCopy } from "@/domain/storefront-copy";
 
 const assets = "/landing/dailyshop-v2";
@@ -17,7 +17,7 @@ const glowyCare: LandingProduct = {
   },
   locale: "es-CO",
   currency: "COP",
-  currencySymbol: "$",
+  bundlePriceUnit: "major",
   themeColor: "#143f34",
   theme: {
     forest: "#103f34", ink: "#172f29", muted: "#596660", line: "#e0e5e0",
@@ -74,10 +74,10 @@ const glowyCare: LandingProduct = {
   faq: {
     nav: "Preguntas frecuentes", heading: { text: "Preguntas", emphasis: "frecuentes" },
     entries: [
-      ["¿Cuánto cuesta el envío?", "Para un frasco, el envío cuesta $40.000 COP y el total es $209.000 COP. Los packs de 3, 5, 7 y 9 frascos incluyen el envío sin costo adicional."],
+      ["¿Cuánto cuesta el envío?", "Para un frasco, el envío cuesta 40.000 COP y el total es 209.000 COP. Los packs de 3, 5, 7 y 9 frascos incluyen el envío sin costo adicional."],
       ["¿Cómo funciona el pago contra entrega?", "Primero se confirma por teléfono el pedido, el valor total y la dirección. Pagas al recibir el paquete."],
       ["¿Hay cobertura en mi municipio?", "La entrega depende de la zona. Al confirmar tu pedido por teléfono, consulta la cobertura y el plazo para tu municipio."],
-      ["¿Qué incluye el pack 2 + 1?", "Recibes tres frascos de 30 ml. Pagas dos y el tercero es de regalo. El total es $338.000 COP con envío incluido."],
+      ["¿Qué incluye el pack 2 + 1?", "Recibes tres frascos de 30 ml. Pagas dos y el tercero es de regalo. El total es 338.000 COP con envío incluido."],
     ],
   },
   checkoutFields: { name: "Nombre completo", phone: "Celular", city: "Ciudad o municipio" },
@@ -92,7 +92,7 @@ const glowyCare: LandingProduct = {
     order: "Tu pedido", edit: "Cambiar cantidad", items: "Productos", totalDue: "Total al recibir",
     notice: "Simulación con datos de ejemplo. No se enviará ningún pedido.",
     simulate: "Simular pedido", complete: "Simulación completa",
-    result: "{units} de {name} · {total} {currency} con envío.",
+    result: "{units} de {name} · {total} con envío.",
     disclaimer: "Esta es una demostración. No se envió ningún pedido ni se guardaron datos personales.",
     back: "Volver al producto",
     footer: [
@@ -112,22 +112,20 @@ export function getBundleLanding(market: Market, listing: Listing) {
   const product = getLandingProduct(market.code, listing.product.slug);
   if (!product || product.currency !== market.currency || product.provider !== listing.offer.provider
     || product.offerId !== listing.offer.externalId) return;
-  const scale = 10 ** currencyFractionDigits(market.currency);
-  if (product.bundles[0].price * scale !== listing.price) return;
+  if (bundlePriceInMinorUnits(product.bundles[0].price, product) !== listing.price) return;
   return product;
 }
 
 export function resolveBundleOrder(market: Market, listing: Listing, selection: FormDataEntryValue | null) {
   const product = getBundleLanding(market, listing);
   const pack = product?.bundles.find(bundle => String(bundle.quantity) === selection);
-  if (!pack) return;
-  const scale = 10 ** currencyFractionDigits(market.currency);
-  const paid = pack.price * scale / listing.price;
+  if (!product || !pack) return;
+  const paid = bundlePriceInMinorUnits(pack.price, product) / listing.price;
   if (!Number.isInteger(paid) || paid < 1 || paid > pack.quantity) return;
   return {
     paid,
     gifts: pack.quantity - paid,
-    shipping: pack.shipping * scale,
+    shipping: bundlePriceInMinorUnits(pack.shipping, product),
     description: `${pack.label} · ${pack.contents} · ${pack.price + pack.shipping} ${market.currency}`,
   };
 }

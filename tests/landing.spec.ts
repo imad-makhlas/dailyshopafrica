@@ -5,7 +5,10 @@ const path = "/co/landing/glowy-care-serum";
 test.describe("DailyShop campaign preview", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.context().addCookies([{
+      name: "dailyshop_language", value: "fr", url: new URL(path, baseURL).origin,
+    }]);
     await page.goto(path);
     await expect(page).toHaveTitle("Glowy Care Serum · DailyShop Colombia");
     await expect(page.locator("html")).toHaveAttribute("lang", "es-CO");
@@ -28,7 +31,7 @@ test.describe("DailyShop campaign preview", () => {
     await expect(sticky).toBeVisible();
     await sticky.getByRole("button").click();
     await expect(checkout).toBeVisible();
-    await expect(checkout.locator("[data-total]")).toHaveText("$209.000");
+    await expect(checkout.locator("[data-total]")).toHaveText("209.000 COP");
     await checkout.locator("#edit").click();
     await expect(radios.first()).toBeFocused();
     await expect(sticky).toBeHidden();
@@ -36,11 +39,11 @@ test.describe("DailyShop campaign preview", () => {
     await more.click();
     await expect(radios).toHaveCount(5);
     const options = [
-      ["1 frasco", "$169.000", "$40.000", "$209.000"],
-      ["3 frascos", "$338.000", "Gratis", "$338.000"],
-      ["5 frascos", "$507.000", "Gratis", "$507.000"],
-      ["7 frascos", "$676.000", "Gratis", "$676.000"],
-      ["9 frascos", "$845.000", "Gratis", "$845.000"],
+      ["1 frasco", "169.000 COP", "40.000 COP", "209.000 COP"],
+      ["3 frascos", "338.000 COP", "Gratis", "338.000 COP"],
+      ["5 frascos", "507.000 COP", "Gratis", "507.000 COP"],
+      ["7 frascos", "676.000 COP", "Gratis", "676.000 COP"],
+      ["9 frascos", "845.000 COP", "Gratis", "845.000 COP"],
     ];
     for (const [index, [count, price, shipping, total]] of options.entries()) {
       await radios.nth(index).check();
@@ -61,7 +64,7 @@ test.describe("DailyShop campaign preview", () => {
     await sticky.getByRole("button").click();
     await expect(checkout.locator("input[readonly]")).toHaveCount(3);
     await page.getByRole("button", { name: "Simular pedido" }).click();
-    await expect(checkout.locator("#done-msg")).toHaveText("9 frascos de Glowy Care Serum · $845.000 COP con envío.");
+    await expect(checkout.locator("#done-msg")).toHaveText("9 frascos de Glowy Care Serum · 845.000 COP con envío.");
     await page.getByRole("button", { name: "Volver al producto" }).click();
     await expect(checkout).not.toBeVisible();
     await page.locator("header [data-buy]").click();
@@ -127,9 +130,9 @@ test.describe("DailyShop campaign preview", () => {
     await page.locator("#formula summary").nth(1).click();
     await expect(page.locator("#formula details[open] summary")).toHaveText("Niacinamida");
     await page.locator("#questions summary").first().click();
-    await expect(page.locator("#questions details[open] p")).toContainText("$209.000 COP");
+    await expect(page.locator("#questions details[open] p")).toContainText("209.000 COP");
     await page.locator("#questions summary").last().click();
-    await expect(page.locator("#questions details[open] p")).toContainText("$338.000 COP");
+    await expect(page.locator("#questions details[open] p")).toContainText("338.000 COP");
     await expect(page.locator("#formula details[open]")).toHaveCount(1);
     await expect(page.locator("header").getByRole("link", { name: "DailyShop." })).toHaveAttribute("href", "/");
     for (const width of [360, 380, 390, 430, 768, 850, 851, 1050, 1051, 1440]) {

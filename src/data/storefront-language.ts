@@ -5,7 +5,9 @@ import { marketCountryHeader } from "@/domain/markets";
 import { isStorefrontLanguage, languageFromLocale, storefrontCopy, storefrontMarketLanguageCookie, type StorefrontLanguage } from "@/domain/storefront-copy";
 import { getMarkets } from "./storefront";
 
-export const storefrontLanguageCookie = "dailyshop_language";
+function storefrontLanguageCookie(country?: string) {
+  return country ? `dailyshop_language_${country}` : "dailyshop_language";
+}
 
 function browserLanguage(acceptLanguage: string | null) {
   let preferred: StorefrontLanguage | undefined;
@@ -22,19 +24,33 @@ function browserLanguage(acceptLanguage: string | null) {
   return preferred;
 }
 
-export const getStorefrontLanguage = cache(async (): Promise<StorefrontLanguage> => {
-  const preferences = await cookies();
-  const saved = preferences.get(storefrontLanguageCookie)?.value;
-  if (isStorefrontLanguage(saved)) return saved;
-  const request = await headers();
+const getLanguageContext = cache(async () => {
+  const [preferences, request] = await Promise.all([cookies(), headers()]);
   const country = request.get(marketCountryHeader);
+  const remembered = preferences.get(storefrontMarketLanguageCookie)?.value;
+  const match = /^([a-z]{2}):(fr|en|es)$/.exec(remembered ?? "");
+  const rememberedLanguage = match?.[2] ?? remembered;
+  return {
+    request, preferences, country,
+    rememberedLanguage,
+    preferenceCookie: storefrontLanguageCookie(country ?? match?.[1]),
+  };
+});
+
+export async function getStorefrontLanguagePreferenceCookie() {
+  return (await getLanguageContext()).preferenceCookie;
+}
+
+export const getStorefrontLanguage = cache(async (): Promise<StorefrontLanguage> => {
+  const { request, preferences, country, rememberedLanguage, preferenceCookie } = await getLanguageContext();
+  const saved = preferences.get(preferenceCookie)?.value;
+  if (isStorefrontLanguage(saved)) return saved;
   if (country) {
     const market = (await getMarkets()).find(({ code }) => code === country);
     const language = languageFromLocale(market?.locale);
     if (language) return language;
-  } else {
-    const lastMarketLanguage = preferences.get(storefrontMarketLanguageCookie)?.value;
-    if (isStorefrontLanguage(lastMarketLanguage)) return lastMarketLanguage;
+  } else if (isStorefrontLanguage(rememberedLanguage)) {
+    return rememberedLanguage;
   }
   return browserLanguage(request.get("accept-language")) ?? "fr";
 });

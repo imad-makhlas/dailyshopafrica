@@ -206,7 +206,8 @@ export function MasterLanding({
   const theme = Object.fromEntries(Object.entries({ ...palette, flag: product.country.flag })
     .map(([key, value]) => [`--${key}`, value])) as CSSProperties;
   return <div id="inicio" lang={language} className={styles.landing} style={theme}>
-    <StorefrontDocumentLanguage language={language} marketLocale={marketLocale} />
+    <StorefrontDocumentLanguage language={language}
+      marketCode={marketLocale ? product.country.code : undefined} marketLocale={marketLocale} />
     <LandingIcons />
     <LandingHeader product={product} homeHref={homeHref} buy={buy} publicPurchase={publicPurchase} />
     <main id="contenu">

@@ -90,6 +90,10 @@ test("header preferences select the market and remember the storefront language"
   await header.getByRole("link", { name: "Ivory Coast", exact: true }).click();
   await expect(page).toHaveURL(/\/ci\/products$/);
   await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(header.getByLabel("Pays, Côte d’Ivoire")).toBeVisible();
+  await header.getByLabel("Langue, Français").click();
+  await header.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Catalog");
   await expect(marketBar).toBeHidden();
   await expect(header.getByLabel("Country, Ivory Coast")).toBeVisible();
