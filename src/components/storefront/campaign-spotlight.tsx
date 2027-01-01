@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { StorefrontCopy } from "@/domain/storefront-copy";
 import { OfferPrice, type DisplayPrices } from "./offer-price";
+import { ProductLink } from "./product-link";
 
 type SpotlightProduct = DisplayPrices & { name: string; country: string; image?: string; href: string };
 
@@ -33,16 +33,16 @@ export function CampaignSpotlight({ products, copy, pricing, missingImage }: {
     onFocus={event => { if (!event.target.matches("[data-playback]")) setPlaying(false); }}>
     <h2 id="spotlight-title">{copy.title}</h2>
     <div className="spotlight-item" aria-live={playing && !hovered ? "off" : "polite"}>
-      <Link className="spotlight-photo" href={product.href} aria-label={product.name}>
+      <ProductLink className="spotlight-photo" href={product.href} aria-label={product.name}>
         {product.image ? <Image src={product.image} alt="" fill sizes="(max-width: 720px) 85vw, (max-width: 1440px) 22vw, 320px" />
           : <span>{missingImage}</span>}
-      </Link>
+      </ProductLink>
       <div className="spotlight-details">
         <span>{product.country}</span>
         <h3>{product.name}</h3>
         <p><OfferPrice price={product.price} previousPrice={product.previousPrice} labels={pricing} /></p>
       </div>
-      <Link className="button spotlight-link" href={product.href}>{copy.discover}</Link>
+      <ProductLink className="button spotlight-link" href={product.href}>{copy.discover}</ProductLink>
     </div>
     {products.length > 1 && <div className="spotlight-controls">
       {products.map(({ href, name }, position) => <button key={href} type="button" aria-label={name}

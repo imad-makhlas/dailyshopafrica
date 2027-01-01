@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+test("desktop product links open a new tab at the top of the product page", async ({ page }) => {
+  await page.setViewportSize({ width: 1346, height: 900 });
+  await page.goto("/");
+  const spotlight = page.getByRole("complementary", { name: "À la une" });
+  await expect(spotlight.getByRole("link", { name: "Casque sans fil Studio" })).toHaveAttribute("target", "_blank");
+  await expect(spotlight.getByRole("link", { name: "Découvrir le produit" })).toHaveAttribute("target", "_blank");
+  const selection = page.getByRole("region", { name: "La sélection du jour" });
+  const product = selection.getByRole("link", { name: /Casque sans fil Studio/ });
+  await expect(product).toHaveAttribute("target", "_blank");
+  const [tab] = await Promise.all([page.waitForEvent("popup"), product.click()]);
+  try {
+    await expect(tab).toHaveURL("/ci/landing/casque-studio");
+    await expect(tab.getByRole("heading", { level: 1 })).toHaveText("Faites place à votre musique.");
+    await expect.poll(() => tab.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page).toHaveURL("/");
+  } finally {
+    await tab.close();
+  }
+});
+
 test("desktop footer works across the storefront and its legal pages", async ({ page }) => {
   await page.setViewportSize({ width: 1346, height: 900 });
   await page.goto("/");
