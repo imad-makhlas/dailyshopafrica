@@ -8,7 +8,7 @@ import { samplePhotoColor } from "@/lib/photo-color";
 import { ProductGallery } from "./gallery";
 import { LandingIcons, Icon } from "./icons";
 import { BundleSelector, ShippingSummary, StickyPurchaseBar, CheckoutModal, PurchaseAction } from "./purchase";
-import { purchaseSummary, type BundleCheckout, type Entry, type FooterLinks, type Heading, type LandingProduct, type PublicPurchase, type Purchase, type Story } from "./types";
+import { purchaseSummary, type BundleCheckout, type Entry, type FooterLinks, type Heading, type LandingProduct, type UnavailableOffer, type Purchase, type Story } from "./types";
 import styles from "./landing.module.css";
 import { landingPalette } from "./theme";
 
@@ -18,8 +18,8 @@ function Logo({ href }: { href: string }) {
   return <Link href={href} prefetch={false} className={styles.logo}>DailyShop<span>.</span></Link>;
 }
 
-export function LandingHeader({ product, homeHref, buy, publicPurchase }: ProductProps & {
-  homeHref: string; buy: () => void; publicPurchase?: PublicPurchase;
+export function LandingHeader({ product, homeHref, buy, unavailableOffer }: ProductProps & {
+  homeHref: string; buy: () => void; unavailableOffer?: UnavailableOffer;
 }) {
   const { copy, banner, country, ingredients, specifications, usage, faq } = product;
   const [open, setOpen] = useState(false);
@@ -58,11 +58,16 @@ export function LandingHeader({ product, homeHref, buy, publicPurchase }: Produc
       </nav>
       <div className={styles.controls}>
         <span className={styles.locale}><i />{country.name}</span>
-        {(!publicPurchase || publicPurchase.href) &&
-          <PurchaseAction className={styles.plain} label={copy.review} href={publicPurchase?.href} buy={buy}><Icon name="bag" /></PurchaseAction>}
+        {!unavailableOffer &&
+          <PurchaseAction className={styles.plain} label={copy.review} buy={buy}><Icon name="bag" /></PurchaseAction>}
       </div>
     </div></header>
   </>;
+}
+
+function editorialTitle(title: string): Heading {
+  const split = title.lastIndexOf(" ");
+  return split > 0 ? { text: title.slice(0, split), emphasis: title.slice(split + 1) } : { text: title };
 }
 
 function Title({ text, emphasis }: Heading) {
@@ -78,33 +83,28 @@ export function ProductBenefits({ product: { benefits, benefitsHeading } }: Prod
   </div>;
 }
 
-export function ProductInformation({ product, purchase, buy, trigger, onChoose, publicPurchase }: ProductProps & {
+export function ProductInformation({ product, purchase, buy, trigger, onChoose, unavailableOffer }: ProductProps & {
   purchase: Purchase;
   buy: () => void;
   trigger: (element: HTMLElement | null) => void;
   onChoose: (index: number) => void;
-  publicPurchase?: PublicPurchase;
+  unavailableOffer?: UnavailableOffer;
 }) {
   return <div className={styles.summary}>
     <div className={styles.eyebrow}>
       {product.categoryIcon && <Icon name={product.categoryIcon} />}<span id="category">{product.category}</span>
     </div>
-    <h1 id="title"><Title text={product.title} emphasis={product.variant} /></h1>
+    <h1 id="title"><Title {...(product.variant ? { text: product.title, emphasis: product.variant } : editorialTitle(product.title))} /></h1>
     <p id="description">{product.description}</p>
     <ProductBenefits product={product} />
-    {publicPurchase ? <>
+    {unavailableOffer ? <>
       <p className={`${styles.publicPrice} detail-price`}>
-        {publicPurchase.previousPrice && <s>{publicPurchase.previousPrice}</s>}
-        <strong>{purchase.price}</strong> <small>{publicPurchase.perUnit}</small>
+        <strong>{purchase.price}</strong> {unavailableOffer.previousPrice && <s>{unavailableOffer.previousPrice}</s>} <small>{unavailableOffer.perUnit}</small>
       </p>
-      {publicPurchase.href
-        ? <PurchaseAction className={styles.buy} href={publicPurchase.href} buy={buy} trigger={trigger}>
-          <Icon name="bag" />{product.copy.buy}
-        </PurchaseAction>
-        : <div className={styles.unavailable}>
-          <p>{publicPurchase.unavailable}</p>
-          <a href="#product-help">{publicPurchase.help}</a>
-        </div>}
+      <div className={styles.unavailable}>
+        <p>{unavailableOffer.unavailable}</p>
+        <a href="#product-help">{unavailableOffer.help}</a>
+      </div>
     </> : <>
       <BundleSelector product={product} purchase={purchase} onChoose={onChoose} />
       <ShippingSummary product={product} purchase={purchase} />
@@ -112,7 +112,7 @@ export function ProductInformation({ product, purchase, buy, trigger, onChoose, 
         <Icon name="bag" />{product.copy.buy + " "}<span className={styles.sep} /><span data-total="" aria-live="polite">{purchase.total}</span>
       </PurchaseAction>
     </>}
-    {product.confirmation && <div className={styles.call}><Icon name="tel" />{product.confirmation}</div>}
+    {!unavailableOffer && product.confirmation && <div className={styles.call}><Icon name="tel" />{product.confirmation}</div>}
   </div>;
 }
 
@@ -179,10 +179,10 @@ export function LandingFooter({ product, homeHref, links, helpHref, mobileOnly }
 }
 
 export function MasterLanding({
-  product, homeHref = "/", marketLocale, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent, recommendations, desktopFooter,
+  product, homeHref = "/", marketLocale, unavailableOffer, bundleCheckout, galleryExtras, supportingContent, recommendations, desktopFooter,
 }: ProductProps & {
   homeHref?: string; marketLocale?: string; recommendations?: ReactNode; desktopFooter?: ReactNode;
-  publicPurchase?: PublicPurchase; bundleCheckout?: BundleCheckout; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
+  unavailableOffer?: UnavailableOffer; bundleCheckout?: BundleCheckout; galleryExtras?: ReactNode; supportingContent?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(0);
   const [photoColor, setPhotoColor] = useState<string>();
@@ -211,14 +211,13 @@ export function MasterLanding({
     <StorefrontDocumentLanguage language={language}
       marketCode={marketLocale ? product.country.code : undefined} marketLocale={marketLocale} />
     <LandingIcons />
-    <LandingHeader product={product} homeHref={homeHref} buy={buy} publicPurchase={publicPurchase} />
+    <LandingHeader product={product} homeHref={homeHref} buy={buy} unavailableOffer={unavailableOffer} />
     <main id="contenu">
       <section className={`${styles.wrap} ${styles.hero}`} id="producto">
         <ProductGallery product={product} extras={galleryExtras} onPhoto={handlePhoto} />
         <ProductInformation product={product} purchase={purchase} trigger={saveTrigger} buy={buy}
-          onChoose={setChosen} publicPurchase={publicPurchase} />
+          onChoose={setChosen} unavailableOffer={unavailableOffer} />
       </section>
-      {order && <div className={`${styles.wrap} ${styles.storeSection}`}>{order}</div>}
       {product.ingredients && <ProductIngredients story={product.ingredients} />}
       {product.specifications && <ProductIngredients story={product.specifications} id="especificaciones" />}
       {product.usage && <ProductUsage story={product.usage} />}
@@ -228,10 +227,10 @@ export function MasterLanding({
         {recommendations}
       </div>}
     </main>
-    <LandingFooter product={product} homeHref={homeHref} links={product.footerLinks ?? publicPurchase} mobileOnly={!!desktopFooter}
-      helpHref={supportingContent ? "#product-help" : "/help"} />
-    {(!publicPurchase || publicPurchase.href) &&
-      <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} publicPurchase={publicPurchase} />}
-    {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} checkout={bundleCheckout} />}
+    <LandingFooter product={product} homeHref={homeHref} links={product.footerLinks ?? bundleCheckout?.links} mobileOnly={!!desktopFooter}
+      helpHref={unavailableOffer ? "#product-help" : "/help"} />
+    {!unavailableOffer &&
+      <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} />}
+    {!unavailableOffer && <CheckoutModal product={product} purchase={purchase} dialog={dialog} checkout={bundleCheckout} />}
   </div>{desktopFooter && <div className={styles.desktopFooter}>{desktopFooter}</div>}</>;
 }

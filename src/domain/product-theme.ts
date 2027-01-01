@@ -29,7 +29,7 @@ function hex(channels: RGB) {
   return "#" + channels.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("");
 }
 
-function blend(from: string, to: string, amount: number) {
+export function blend(from: string, to: string, amount: number) {
   const a = rgb(from);
   const b = rgb(to);
   const channel = (i: number) => a[i] + (b[i] - a[i]) * amount;
@@ -42,6 +42,12 @@ function luminance(color: string) {
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+export function isDarkNeutral(color?: string) {
+  if (!color || !themeColorPattern.test(color)) return false;
+  const channels = rgb(color);
+  return Math.max(...channels) <= 112 && Math.max(...channels) - Math.min(...channels) <= 24;
 }
 
 export function isPaleBackground(background: string) {

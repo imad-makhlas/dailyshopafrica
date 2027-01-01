@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSyncExternalStore, type ComponentProps } from "react";
 
 const desktopQuery = "(min-width: 721px)";
@@ -15,7 +14,8 @@ function isDesktop() {
   return window.matchMedia(desktopQuery).matches;
 }
 
-export function ProductLink(props: Omit<ComponentProps<typeof Link>, "target" | "rel">) {
+export function ProductLink(props: Omit<ComponentProps<"a">, "target" | "rel"> & { href: string }) {
   const desktop = useSyncExternalStore(subscribe, isDesktop, () => false);
-  return <Link {...props} target={desktop ? "_blank" : undefined} rel={desktop ? "noopener" : undefined} />;
+  // Document navigation gives each product a fresh scroll position and lets Back restore the catalog.
+  return <a {...props} target={desktop ? "_blank" : undefined} rel={desktop ? "noopener" : undefined} />;
 }

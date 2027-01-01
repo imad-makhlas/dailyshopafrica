@@ -4,7 +4,6 @@ import { ArrowRight } from "lucide-react";
 import { MasterLanding } from "@/components/landing/master-landing";
 import { productName, type LandingProduct } from "@/components/landing/types";
 import { ProductCard } from "@/components/storefront/cards";
-import { OrderForm } from "@/components/storefront/order-form";
 import { StructuredData } from "@/components/storefront/structured-data";
 import { buildCampaignLanding } from "@/data/campaign-landing";
 import { getProductSuggestions } from "@/data/storefront";
@@ -45,71 +44,65 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     return <MasterLanding key={path} product={design} homeHref={homeHref} marketLocale={market.locale}
       desktopFooter={desktopFooter} recommendations={recommendations} />;
   }
-  const landing = design ? {
-    ...design,
-    sampleFields: [],
-    copy: {
-      ...design.copy, notice: t.order.adcomboNote, simulate: "", complete: "", result: "", disclaimer: "",
-      footer: [`© ${new Date().getFullYear()} DailyShop Africa. ${t.copyright}`],
-    },
-  } : buildCampaignLanding({
+  const landing: LandingProduct = design ? { ...design } : buildCampaignLanding({
     id: listing.offer.id, slug: product.slug, listing, market, config: campaign, demo: false, language,
   });
-  if (mode !== "simulation" && /simul|d[ée]mo|essayer le formulaire/i.test(landing.copy.buy)) landing.copy.buy = t.product.order;
+  const simulated = mode === "simulation";
+  const manual = mode === "codinafrica";
+  if (simulated) landing.confirmation = undefined;
+  landing.sampleFields = [];
+  landing.footerLinks = { help: t.helpAndContact, privacy: t.privacy, terms: t.terms };
+  landing.copy = {
+    ...landing.copy,
+    notice: simulated ? t.order.previewNote : manual ? t.order.deliveryNote : t.order.adcomboNote,
+    buy: !simulated && /simul|d[ée]mo|essayer le formulaire/i.test(landing.copy.buy) ? t.product.order : landing.copy.buy,
+    simulate: "", complete: "", result: "", disclaimer: "",
+    footer: [`© ${new Date().getFullYear()} DailyShop Africa. ${t.copyright}`],
+  };
+  if (!landing.faq) {
+    const support = await getSupportCopy();
+    landing.faq = {
+      nav: t.helpAndContact, heading: { text: t.helpAndContact },
+      entries: [
+        ...(market.delivery ? [[t.homeSections.deliveryTerms, market.delivery] as const] : []),
+        [t.homeSections.payment, landing.payment || support.paymentDetails],
+        [support.confirmation, support.confirmationDetails],
+      ],
+    };
+  }
   const prices = formatOfferPrices(listing, market);
   const images = landing.shots.filter(({ kind }) => kind !== "VIDEO").map(({ src }) => new URL(src, siteOrigin).href);
   const url = new URL(path, siteOrigin).href;
 
   const structuredData = mode && mode !== "simulation" && <StructuredData data={{
       "@context": "https://schema.org", "@type": "Product",
-      name: productName(landing), description: landing.description, url, category: category.name,
+      name: design ? productName(landing) : product.name, description: landing.description, url, category: category.name,
       ...(images.length ? { image: images } : {}),
       offers: { "@type": "Offer", url, price: price / 10 ** currencyFractionDigits(market.currency), priceCurrency: market.currency },
     }} />;
-  if (design && mode === "adcombo") {
-    return <>
-      {structuredData}
-      <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale}
-        desktopFooter={desktopFooter} recommendations={recommendations} bundleCheckout={{
-        submitAction: submitOrder.bind(null, market.code, product.slug, randomUUID(), mode, price, path),
-        attribution,
-        consent: t.order.deliveryConsent,
-        submitLabel: t.order.sendOrder,
-        pendingLabel: t.order.pending,
-        fields: design.checkoutFields ?? { name: t.order.name, phone: t.order.phone, city: t.order.city },
-        links: { help: t.helpAndContact, privacy: t.privacy, terms: t.terms },
-      }} />
-    </>;
-  }
-  const support = await getSupportCopy();
   return <>
     {structuredData}
     <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale}
-      desktopFooter={desktopFooter} recommendations={recommendations} publicPurchase={{
-      href: mode ? "#commande" : undefined,
-      unavailable: t.order.notOrderable,
-      perUnit: t.product.perUnit,
-      previousPrice: prices.previousPrice,
-      help: t.helpAndContact,
-      privacy: t.privacy,
-      terms: t.terms,
-    }} galleryExtras={<FavoriteButton href={`${base}/products/${product.slug}`} name={product.name} copy={t.mobileHome} />}
-    order={mode && <section id="commande" tabIndex={-1} aria-labelledby="product-order">
-      <h2 id="product-order">{t.product.orderHeading}</h2>
-      <p>{prices.price} {t.product.perUnit}</p>
-      <OrderForm market={market} unitPrice={price} slug={product.slug} reference={randomUUID()} attribution={attribution}
-        copy={t.order} mode={mode} pagePath={path} embedded />
-    </section>}
-    supportingContent={<>
-      {campaign?.details && <section aria-labelledby="product-details">
-        <h2 id="product-details">{t.product.details}</h2><p>{campaign.details}</p>
-      </section>}
-      <section aria-labelledby="product-help">
-        <h2 id="product-help">{t.helpAndContact}</h2>
-        {market.delivery && <details><summary>{t.homeSections.deliveryTerms}</summary><p>{market.delivery}</p></details>}
-        <details><summary>{t.homeSections.payment}</summary><p>{support.paymentDetails}</p></details>
-        <Link href={`${base}/contact`}>{t.contact}</Link>
-      </section>
-    </>} />
+      desktopFooter={desktopFooter} recommendations={recommendations}
+      galleryExtras={!design && <FavoriteButton href={`${base}/products/${product.slug}`} name={product.name} copy={t.mobileHome} />}
+      unavailableOffer={!mode ? {
+        unavailable: t.order.notOrderable, perUnit: t.product.perUnit, previousPrice: prices.previousPrice, help: t.helpAndContact,
+      } : undefined}
+      bundleCheckout={mode ? {
+        submitAction: submitOrder.bind(null, market.code, product.slug, randomUUID(), mode, price, path),
+        quantityField: design ? "bundleQuantity" : "quantity",
+        attribution,
+        consent: simulated ? t.order.consent : t.order.deliveryConsent,
+        submitLabel: simulated ? t.order.submit : t.order.sendOrder,
+        pendingLabel: t.order.pending,
+        fields: landing.checkoutFields ?? {
+          name: t.order.name, phone: t.order.phone, city: t.order.city, address: manual ? t.order.address : undefined,
+        },
+        links: landing.footerLinks,
+      } : undefined}
+      supportingContent={(!design || !mode) && <section id="product-help">
+        {campaign?.details && campaign.preview?.specifications.length ? <><h2>{t.product.details}</h2><p>{campaign.details}</p></> : null}
+        <Link className="text-link" href={`${base}/contact`}>{t.contact} <ArrowRight size={15} aria-hidden /></Link>
+      </section>} />
   </>;
 }

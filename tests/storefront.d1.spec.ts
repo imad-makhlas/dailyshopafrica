@@ -246,6 +246,7 @@ test("manual CODinAfrica orders remain private, exportable and removable from th
         url: "https://dailyshopafrica.store/ci/landing/casque-studio",
       },
     });
+    await page.locator("#producto [data-buy]").click();
     await page.getByLabel("Nom complet").fill("Client Test Manuel");
     await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
     await page.getByLabel("Ville").fill("Abidjan");
@@ -390,12 +391,10 @@ test("previous prices are optional and mobile checkout uses the current price", 
     await expect(page.locator(".detail-price s")).toHaveCSS("text-decoration-line", "line-through");
     const jsonLd = page.locator('script[type="application/ld+json"]');
     expect(JSON.parse((await jsonLd.textContent()) ?? "").offers.price).toBe(price);
-    await page.getByRole("link", { name: "Commander", exact: true }).click();
-    await expect(page).toHaveURL(/#commande$/);
-    const order = page.locator("#commande");
-    await expect(order).toBeFocused();
-    await expect(order).toHaveCSS("outline-style", "none");
-    await expect(order.locator("output")).toHaveText(display(price));
+    await page.locator("#producto [data-buy]").click();
+    const order = page.locator("#checkout");
+    await expect(order).toBeVisible();
+    await expect(order.locator("[data-total]")).toHaveText(display(price));
 
     await page.goto(editUrl);
     await expect(previous).toHaveValue(String(previousPrice));
@@ -403,7 +402,7 @@ test("previous prices are optional and mobile checkout uses the current price", 
     await save.click();
     await expect(page.getByRole("status")).toHaveText("Modifications enregistrées.");
     await page.goto("/ci/landing/casque-studio");
-    await expect(page.locator(".detail-price")).toContainText(display(price));
+    await expect(page.locator(".detail-price").first()).toContainText(display(price));
     await expect(page.locator(".detail-price s")).toHaveCount(0);
   } finally {
     const previous = original.previousPrice === null ? "NULL" : Number(original.previousPrice);

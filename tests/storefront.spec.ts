@@ -20,6 +20,18 @@ test("desktop product links open a new tab at the top of the product page", asyn
   }
 });
 
+test("mobile product links start the product page at the top after scrolling the catalog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ci/products");
+  const product = page.getByRole("link", { name: /Montre digitale Forme/ });
+  await product.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await product.click();
+  await expect(page).toHaveURL("/ci/products/montre-digitale");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Montre digitale Forme");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("desktop footer works across the storefront and its legal pages", async ({ page }) => {
   await page.setViewportSize({ width: 1346, height: 900 });
   await page.goto("/");
@@ -305,17 +317,19 @@ test("campaigns use the V2 layout and share validated mock checkout", async ({ p
   await page.goto("/ci/products/casque-studio?utm_source=demo&utm_campaign=studio");
   await expect(page).toHaveURL(/\/ci\/landing\/casque-studio\?utm_source=demo&utm_campaign=studio$/);
   await expect(page.locator("#inicio #photo")).toBeVisible();
-  // Exercise the interactive checkout once the campaign form is ready.
-  const quantity = page.getByLabel("Quantité");
-  await quantity.fill("2");
-  await expect(page.locator(".order-form output")).toHaveText("49 800 FCFA");
-  await quantity.fill("1");
-  await expect(page.locator(".order-form output")).toHaveText("24 900 FCFA");
+  await expect(page.locator("#inicio")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const choices = page.getByRole("radio");
+  await choices.nth(1).check();
+  await expect(page.locator("#producto [data-total]")).toHaveText("49 800 FCFA");
+  await choices.first().check();
+  await page.locator("#producto [data-buy]").click();
+  await expect(page.locator("#checkout [data-total]")).toHaveText("24 900 FCFA");
+  await expect(page.locator('#checkout input[name=utm_source]')).toHaveValue("demo");
   await page.getByLabel("Nom complet").fill("Client Démo");
   await page.getByLabel("Téléphone", { exact: true }).fill("abc");
   await page.getByLabel("Ville").fill("Abidjan");
   await page.getByRole("button", { name: "Continuer", exact: true }).click();
-  await expect(page.locator(".order-form").getByRole("alert")).toContainText("8 à 15 chiffres");
+  await expect(page.locator("#checkout").getByRole("alert")).toContainText("8 à 15 chiffres");
   await expect(page.getByLabel("Nom complet")).toHaveValue("Client Démo");
   await page.getByLabel("Téléphone", { exact: true }).fill("0100000000");
   await expect(page.getByLabel("Ville")).toHaveValue("Abidjan");
@@ -334,26 +348,32 @@ test("products without a campaign use the V2 landing across screen widths", asyn
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const orderLink = page.getByRole("link", { name: "Commander", exact: true });
-    await expect(orderLink).toHaveAttribute("href", "#commande");
-    await expect(orderLink.locator('use[href="#ds-bag"]')).toHaveCount(1);
+    const buy = article.locator("#producto [data-buy]");
+    await expect(buy).toBeVisible();
+    await expect(buy.locator('use[href="#ds-bag"]')).toHaveCount(1);
     await expect(article.locator("#main-pic")).toBeVisible();
+    await expect(article.locator("#shipping")).toHaveText("À confirmer");
+    await expect(article.getByText("Livraison offerte")).toHaveCount(0);
+    await expect(article.locator("#packs input:visible")).toHaveCount(2);
   }
-  await page.getByRole("link", { name: "Commander", exact: true }).click();
-  await expect(page).toHaveURL(/#commande$/);
-  await expect(page.getByRole("group", { name: "Coordonnées de commande" }).locator("input")).toHaveCount(4);
+  const color = await article.evaluate(el => el.style.getPropertyValue("--forest"));
+  await article.locator("#show-more").click();
+  await article.getByRole("radio").nth(2).check();
+  await article.locator("#producto [data-buy]").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("#checkout [data-total]")).toHaveText("44 700 FCFA");
+  await expect(page.locator("#fee")).toHaveText("À confirmer");
+  await expect(page.locator("#checkout input[name=quantity]")).toHaveValue("3");
+  await expect(page.locator("#checkout input[name=address]")).toHaveCount(0);
+  await page.locator("#edit").click();
+  await expect(article.getByRole("radio").nth(2)).toBeFocused();
   const suggestions = page.getByRole("region", { name: "À découvrir aussi" });
   await expect(suggestions.locator(".product-card")).toHaveCount(4);
   await expect(suggestions.locator('a[href="/ci/products/enceinte-pocket"]')).toHaveCount(0);
-  const quantity = page.getByLabel("Quantité");
-  const total = page.locator("#commande output");
-  await quantity.fill("3");
-  await expect(total).toHaveText("44 700 FCFA");
-  await quantity.fill("6");
-  await expect(total).toHaveText("—");
   await page.goto("/ci/products/gourde-isotherme");
   await expect(article.locator("#main-pic")).toBeVisible();
   await page.goto("/ci/landing/lampe-aura");
+  expect(await article.evaluate(el => el.style.getPropertyValue("--forest"))).not.toBe(color);
   const campaignPhoto = article.locator("#main-pic");
   await expect(campaignPhoto.locator("..")).toHaveCSS("background-image", "none");
   await expect(campaignPhoto).toHaveCSS("padding", "0px");
@@ -367,22 +387,14 @@ test("mobile campaign photos expand and touch controls respect order limits", as
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(enlarge).toBeFocused();
-  const orderLink = page.locator('#producto a[href="#commande"]');
-  await expect(orderLink.locator('use[href="#ds-bag"]')).toHaveCount(1);
-  await orderLink.click();
-  await expect(page).toHaveURL(/#commande$/);
-  const minus = page.getByRole("button", { name: "Retirer une unité" });
-  const plus = page.getByRole("button", { name: "Ajouter une unité" });
-  const total = page.locator("#commande output");
-  const initial = await total.innerText();
-  await expect(minus).toBeDisabled();
-  await plus.click();
-  await expect(page.getByLabel("Quantité")).toHaveValue("2");
-  await expect(total).not.toHaveText(initial);
-  await minus.click();
-  await expect(total).toHaveText(initial);
-  await page.getByLabel("Quantité").fill("5");
-  await expect(plus).toBeDisabled();
+  const options = page.getByRole("radio");
+  await page.locator("#show-more").click();
+  await expect(options).toHaveCount(5);
+  await options.last().check();
+  await page.locator("#producto [data-buy]").click();
+  await expect(page.locator("#checkout")).toBeVisible();
+  await expect(page.locator("#checkout [data-total]")).toHaveText("94 500 FCFA");
+  await expect(page.locator("#checkout input[name=quantity]")).toHaveValue("5");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
@@ -392,43 +404,35 @@ test("mobile product actions share favorites, keep the order link reachable and 
   const save = page.getByRole("button", { name: /Ajouter aux favoris · Enceinte Bluetooth Pocket/ });
   await save.click();
   await expect(page.getByRole("button", { name: /Retirer des favoris · Enceinte Bluetooth Pocket/ })).toHaveAttribute("aria-pressed", "true");
-  const order = page.locator("#sticky a");
+  const order = page.locator("#sticky button");
   await expect(order).toBeInViewport();
   await order.click();
-  await expect(page.locator("#commande")).toBeFocused();
-  await expect(order).not.toBeInViewport();
+  await expect(page.locator("#checkout")).toBeVisible();
+  await page.keyboard.press("Escape");
   const delivery = page.locator("details").filter({ hasText: "Conditions de livraison" });
   await delivery.locator("summary").click();
   await expect(delivery.locator("p")).toContainText("La livraison");
   await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
   await expect(order).toBeInViewport();
   await order.click();
-  await expect(page.locator("#commande")).toBeInViewport();
+  await expect(page.locator("#checkout")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.goto("/favorites");
   await expect(page.getByRole("link", { name: /Enceinte Bluetooth Pocket/ })).toBeVisible();
 });
 
-test("mobile checkout keeps contact details typed while scripts are loading", async ({ page }) => {
+test("mobile checkout preserves contact details while editing quantity", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  let resume!: () => void;
-  const ready = new Promise<void>(resolve => { resume = resolve; });
-  await page.route(/\/_next\/static\/.*\.js(\?|$)/, async route => {
-    await ready;
-    await route.continue();
-  });
-  await page.goto("/ci/landing/casque-studio", { waitUntil: "commit" });
+  await page.goto("/ci/landing/casque-studio");
+  await page.locator("#producto [data-buy]").click();
   const name = page.getByLabel("Nom complet");
   const phone = page.getByLabel("Téléphone", { exact: true });
-  try {
-    await name.fill("Client Démo");
-    await phone.fill("0100000000");
-  } finally {
-    resume();
-  }
-  await page.waitForLoadState("load");
-  await page.getByRole("button", { name: "Ajouter une unité" }).click();
-  await expect(page.getByLabel("Quantité")).toHaveValue("2");
+  await name.fill("Client Démo");
+  await phone.fill("0100000000");
+  await page.locator("#edit").click();
+  await page.getByRole("radio").nth(1).check();
+  await page.locator("#producto [data-buy]").click();
+  await expect(page.locator("#checkout input[name=quantity]")).toHaveValue("2");
   await expect(name).toHaveValue("Client Démo");
   await expect(phone).toHaveValue("0100000000");
 });

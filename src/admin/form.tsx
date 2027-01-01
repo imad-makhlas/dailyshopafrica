@@ -123,8 +123,12 @@ export function AdminForm({ section, fields, recordId, countryOptions }: {
   return <form className="admin-form" action={action}>
     <input type="hidden" name="section" value={section} />
     {recordId && <input type="hidden" name="recordId" value={recordId} />}
+    {section === "products" && <p className="muted admin-field-wide">
+      La fiche V2 reprend automatiquement les couleurs de la photo principale. Laissez la teinte vide pour conserver ce réglage.
+      Dans les caractéristiques, séparez le titre et sa description par « | » pour créer une rubrique détaillée.
+    </p>}
     {isPreview && <p className="muted admin-field-wide">
-      Utilisez l’aperçu privé pour vérifier la page. Cochez « Publiée » pour afficher la V2 aux visiteurs.
+      Utilisez l’aperçu privé pour vérifier la page. Cochez « Publiée » pour personnaliser la fiche V2 de cette offre.
       La page publique affiche le prix de l’offre et utilise le parcours de commande existant. Les packs et frais de
       démonstration servent à l’aperçu privé. Saisissez leurs montants en unité minimale.
     </p>}

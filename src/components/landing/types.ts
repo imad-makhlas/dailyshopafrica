@@ -23,12 +23,14 @@ export type Bundle = {
   contents: string;
   // Amounts use minor units unless the landing declares bundlePriceUnit.
   price: number;
-  shipping: number;
+  shipping: number | null;
+  previousPrice?: string;
 };
 
 export type LandingTheme = Partial<Record<
   "forest" | "ink" | "muted" | "line" | "accent" | "tint" | "border" | "paper" |
-  "brandDot" | "hover" | "selected" | "free" | "sticky" | "button" | "buttonText" | "hoverText", string
+  "brandDot" | "hover" | "selected" | "free" | "sticky" | "button" | "buttonText" | "hoverText" |
+  "banner" | "bannerText" | "surfaceText" | "surfaceHeading", string
 >>;
 
 export type LandingCopy = {
@@ -49,6 +51,7 @@ export type LandingCopy = {
   more: string;
   less: string;
   shipping: string;
+  shippingPending?: string;
   free: string;
   buy: string;
   totalWithShipping: string;
@@ -97,7 +100,7 @@ export type LandingProduct = {
   usage?: Story;
   faq?: { nav: string; heading: Heading; entries: readonly Entry[] };
   sampleFields: readonly Entry[];
-  checkoutFields?: { name: string; phone: string; city: string };
+  checkoutFields?: { name: string; phone: string; city: string; address?: string };
   footerLinks?: FooterLinks;
   copy: LandingCopy;
 };
@@ -115,8 +118,8 @@ export function purchaseSummary(product: LandingProduct, pack: Bundle) {
   return {
     pack,
     price: money(pack.price),
-    shipping: pack.shipping ? money(pack.shipping) : product.copy.free,
-    total: money(pack.price + pack.shipping),
+    shipping: pack.shipping === null ? product.copy.shippingPending : pack.shipping ? money(pack.shipping) : product.copy.free,
+    total: money(pack.price + (pack.shipping ?? 0)),
   };
 }
 
@@ -129,6 +132,7 @@ export type FooterLinks = {
 };
 
 export type BundleCheckout = {
+  quantityField: "bundleQuantity" | "quantity";
   submitAction: (state: OrderFormState, data: FormData) => Promise<OrderFormState>;
   attribution: Attribution;
   consent: string;
@@ -138,8 +142,8 @@ export type BundleCheckout = {
   links: FooterLinks;
 };
 
-export type PublicPurchase = FooterLinks & {
-  href?: string;
+export type UnavailableOffer = {
+  help: string;
   unavailable: string;
   perUnit: string;
   previousPrice?: string;

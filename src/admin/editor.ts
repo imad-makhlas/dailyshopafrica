@@ -51,9 +51,9 @@ export async function getEditor(section: AdminSection, id: string): Promise<Edit
           { name: "name", label: "Nom", value: row?.name },
           { name: "categorySlug", label: "Catégorie", value: row?.categorySlug, options: categories.map(({ slug, name }) => option(slug, name)) },
           { name: "description", label: "Description", type: "textarea", value: row?.description },
-          { name: "features", label: "Caractéristiques (une par ligne)", type: "textarea", value: row?.features.join("\n"), optional: true },
+          { name: "features", label: "Caractéristiques (une par ligne)", type: "textarea", value: row?.features.join("\n"), placeholder: "Titre | Précision facultative", optional: true },
           { name: "media", label: "Photos du produit", type: "media", value: row?.media.map(({ src }) => src).join("\n"), photoColor: primary?.photoColor, optional: true },
-          { name: "themeColor", label: "Teinte par défaut des campagnes (facultatif)", value: primary?.themeColor, placeholder: "Automatique ou #17382B", optional: true },
+          { name: "themeColor", label: "Teinte de la fiche et des campagnes (facultatif)", value: primary?.themeColor, placeholder: "Automatique ou #17382B", optional: true },
           { name: "published", label: "Publié", type: "checkbox", value: row?.published },
         ],
       };

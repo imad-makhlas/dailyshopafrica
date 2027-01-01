@@ -4,7 +4,8 @@ import { hasAdminSession } from "@/admin/access";
 import type { Bundle, Entry, LandingCopy, LandingProduct, Shot, Story } from "@/components/landing/types";
 import { landingPalette } from "@/components/landing/theme";
 import { campaignSchema, type Campaign, type Listing } from "@/domain/catalog";
-import { marketFlagSource, marketNameInLanguage, type Market } from "@/domain/markets";
+import { maxOrderQuantity } from "@/domain/order";
+import { formatOfferPrices, marketFlagSource, marketNameInLanguage, type Market } from "@/domain/markets";
 import { languageFromLocale, storefrontCopy, type StorefrontLanguage } from "@/domain/storefront-copy";
 import { usesD1 } from "./d1";
 import { readAdminCampaign } from "./d1-catalog";
@@ -14,7 +15,7 @@ const fr: LandingCopy = {
   previous: "Image précédente", next: "Image suivante", zoom: "Agrandir l’image", photos: "Photos du produit",
   viewer: "Galerie agrandie", close: "Fermer", choose: "Choisissez votre pack", pricesIn: "Prix en",
   options: "Packs", freeShipping: "Livraison offerte", more: "Voir plus de packs", less: "Voir moins de packs",
-  shipping: "Livraison", free: "Offerte", buy: "Commander", totalWithShipping: "Total avec livraison",
+  shipping: "Livraison", shippingPending: "À confirmer", free: "Offerte", buy: "Commander", totalWithShipping: "Total avec livraison",
   order: "Votre commande", edit: "Changer de pack", items: "Produits", totalDue: "Total à payer",
   notice: "Cette simulation utilise des données fictives.",
   simulate: "Simuler la commande", complete: "Simulation terminée",
@@ -28,7 +29,7 @@ const en: LandingCopy = {
   previous: "Previous image", next: "Next image", zoom: "Enlarge image", photos: "Product photos",
   viewer: "Expanded gallery", close: "Close", choose: "Choose your pack", pricesIn: "Prices in",
   options: "Packs", freeShipping: "Free shipping", more: "See more packs", less: "See fewer packs",
-  shipping: "Shipping", free: "Free", buy: "Order now", totalWithShipping: "Total with shipping",
+  shipping: "Shipping", shippingPending: "To be confirmed", free: "Free", buy: "Order now", totalWithShipping: "Total with shipping",
   order: "Your order", edit: "Change pack", items: "Products", totalDue: "Total due",
   notice: "This simulation uses fictional details.",
   simulate: "Simulate order", complete: "Simulation complete",
@@ -42,7 +43,7 @@ const es: LandingCopy = {
   previous: "Imagen anterior", next: "Imagen siguiente", zoom: "Ampliar imagen", photos: "Fotos del producto",
   viewer: "Galería ampliada", close: "Cerrar", choose: "Elige tu presentación", pricesIn: "Precios en",
   options: "Presentaciones", freeShipping: "Envío gratis", more: "Ver más packs", less: "Ver menos packs",
-  shipping: "Envío", free: "Gratis", buy: "Pedir ahora", totalWithShipping: "Total con envío",
+  shipping: "Envío", shippingPending: "Por confirmar", free: "Gratis", buy: "Pedir ahora", totalWithShipping: "Total con envío",
   order: "Tu pedido", edit: "Cambiar cantidad", items: "Productos", totalDue: "Total al recibir",
   notice: "Esta simulación utiliza datos ficticios.",
   simulate: "Simular pedido", complete: "Simulación completa",
@@ -52,9 +53,9 @@ const es: LandingCopy = {
 };
 
 const labels = {
-  fr: { copy: fr, unit: "unité", units: "unités", ingredients: "Ingrédients", specifications: "Caractéristiques", usage: "Mode d’emploi", faq: "Questions fréquentes" },
-  en: { copy: en, unit: "unit", units: "units", ingredients: "Ingredients", specifications: "Specifications", usage: "How to use", faq: "Frequently asked questions" },
-  es: { copy: es, unit: "unidad", units: "unidades", ingredients: "Ingredientes", specifications: "Características", usage: "Modo de uso", faq: "Preguntas frecuentes" },
+  fr: { copy: fr, confirmation: "Notre équipe vous appellera pour confirmer la commande", unit: "unité", units: "unités", ingredients: "Ingrédients", specifications: "Caractéristiques", usage: "Mode d’emploi", faq: "Questions fréquentes" },
+  en: { copy: en, confirmation: "Our team will call to confirm your order", unit: "unit", units: "units", ingredients: "Ingredients", specifications: "Specifications", usage: "How to use", faq: "Frequently asked questions" },
+  es: { copy: es, confirmation: "Confirmamos tu pedido por teléfono", unit: "unidad", units: "unidades", ingredients: "Ingredientes", specifications: "Características", usage: "Modo de uso", faq: "Preguntas frecuentes" },
 };
 
 export const getAdminCampaignPreview = cache(async (id: string) => {
@@ -93,14 +94,36 @@ export function buildCampaignLanding({ id, slug, listing, market, config, demo, 
     ? { nav: name, eyebrow: name, heading: { text: name }, entries, photo: images[index] ?? images[0] }
     : undefined;
 
-  function pack(quantity: number, price: number, shipping: number): Bundle {
+  function pack(quantity: number, price: number, shipping: number | null): Bundle {
     const units = quantity + " " + (quantity === 1 ? t.unit : t.units);
     return { quantity, price, shipping, units, contents: units, label: units, subtitle: "" };
   }
 
-  const bundles: [Bundle, ...Bundle[]] = [pack(1, listing.price, demo ? preview?.shipping ?? 0 : 0)];
-  if (demo && preview) bundles.push(...[...preview.bundles].sort((a, b) => a.quantity - b.quantity)
-    .map(({ quantity, price, shipping }) => pack(quantity, price, shipping)));
+  // Private preview prices do not constitute a public offer.
+  const configured = demo ? preview : undefined;
+  const bundles: [Bundle, ...Bundle[]] = [pack(1, listing.price, configured?.shipping ?? null)];
+  bundles[0].previousPrice = formatOfferPrices(listing, market).previousPrice;
+  if (configured) {
+    bundles.push(...[...configured.bundles].sort((a, b) => a.quantity - b.quantity)
+      .map(({ quantity, price, shipping }) => pack(quantity, price, shipping)));
+  } else {
+    for (let units = 2; units <= maxOrderQuantity; units++) {
+      bundles.push(pack(units, listing.price * units, null));
+    }
+  }
+
+  const features = config?.benefits?.length ? config.benefits : listing.product.features;
+  const benefits = features.map(feature => {
+    const [label, note] = feature.split("|", 2).map(part => part.trim());
+    return { icon: "shine" as const, label, note };
+  });
+  const specifications: Entry[] = [...preview?.specifications ?? []];
+  if (!specifications.length) {
+    if (config?.details) specifications.push([copy.product.details, config.details]);
+    for (const { label, note } of benefits) {
+      if (note) specifications.push([label, note]);
+    }
+  }
 
   return {
     id,
@@ -116,6 +139,7 @@ export function buildCampaignLanding({ id, slug, listing, market, config, demo, 
     photoTheme: primary && !seed ? { src: primary.src, category: listing.category.slug, overrides } : undefined,
     payment: preview?.payment ?? "",
     banner: preview?.payment || marketNameInLanguage(market, language),
+    confirmation: demo ? undefined : t.confirmation,
     title,
     variant: config?.subtitle,
     category: listing.category.name,
@@ -123,15 +147,12 @@ export function buildCampaignLanding({ id, slug, listing, market, config, demo, 
     shots,
     packImage: featuredPhoto?.src ?? primary?.src,
     packPhoto: true,
-    benefits: (config?.benefits?.length ? config.benefits : listing.product.features).slice(0, 6)
-      .map(feature => {
-        const [label, note] = feature.split("|", 2).map(part => part.trim());
-        return { icon: "shine", label, note };
-      }),
+    benefits: benefits.slice(0, 6).map(item => specifications.some(([label]) => label === item.label)
+      ? { ...item, note: undefined } : item),
     benefitsHeading: copy.product.highlights,
     bundles,
     ingredients: story(t.ingredients, preview?.ingredients ?? [], 1),
-    specifications: story(t.specifications, preview?.specifications ?? [], 1),
+    specifications: story(t.specifications, specifications, 1),
     usage: story(t.usage, preview?.usage ?? [], 2),
     faq: preview?.faq.length ? { nav: t.faq, heading: { text: t.faq }, entries: preview.faq } : undefined,
     sampleFields: demo
@@ -139,8 +160,9 @@ export function buildCampaignLanding({ id, slug, listing, market, config, demo, 
       : [],
     copy: {
       ...t.copy,
+      ...(!configured && { totalWithShipping: copy.order.total, totalDue: copy.order.total }),
       footer: demo ? t.copy.footer : [`© ${new Date().getFullYear()} DailyShop Africa. ${copy.copyright}`],
-      buy: config?.actionLabel ?? copy.product.order,
+      buy: config?.actionLabel ?? t.copy.buy,
     },
   };
 }

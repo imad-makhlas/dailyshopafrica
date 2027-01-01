@@ -97,10 +97,10 @@ test("an admin can preview V2 privately and publish it on the product route", as
       runTestD1(`UPDATE offers SET manualFulfillment = 1 WHERE ${offer}`);
       await storefront.reload();
       const checkout = storefront.locator("#producto [data-buy]");
-      await expect(checkout).toHaveAttribute("href", "#commande");
+      await expect(storefront.locator("#shipping")).toHaveText("À confirmer");
       await checkout.click();
-      await expect(storefront.locator(".order-form")).toBeVisible();
-      await expect(storefront.locator(".order-form input[name=utm_source]")).toHaveValue("campaign-test");
+      await expect(storefront.locator("#checkout")).toBeVisible();
+      await expect(storefront.locator("#checkout input[name=utm_source]")).toHaveValue("campaign-test");
 
       await page.goto(editorURL);
       await page.getByLabel("Publiée", { exact: true }).uncheck();

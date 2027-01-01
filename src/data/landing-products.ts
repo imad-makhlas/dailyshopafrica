@@ -119,7 +119,7 @@ export function getBundleLanding(market: Market, listing: Listing) {
 export function resolveBundleOrder(market: Market, listing: Listing, selection: FormDataEntryValue | null) {
   const product = getBundleLanding(market, listing);
   const pack = product?.bundles.find(bundle => String(bundle.quantity) === selection);
-  if (!product || !pack) return;
+  if (!product || !pack || pack.shipping === null) return;
   const paid = bundlePriceInMinorUnits(pack.price, product) / listing.price;
   if (!Number.isInteger(paid) || paid < 1 || paid > pack.quantity) return;
   return {

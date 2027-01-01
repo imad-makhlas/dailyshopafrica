@@ -2,18 +2,16 @@
 import { useActionState, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./icons";
 import { closeOnBackdrop } from "./gallery";
-import { productName, purchaseSummary, type BundleCheckout, type LandingProduct, type PublicPurchase, type Purchase } from "./types";
+import { productName, purchaseSummary, type BundleCheckout, type LandingProduct, type Purchase } from "./types";
 import styles from "./landing.module.css";
 
 type Selection = { product: LandingProduct; purchase: Purchase };
 
-export function PurchaseAction({ className, label, href, buy, trigger, children }: {
-  className: string; label?: string; href?: string; buy: () => void;
+export function PurchaseAction({ className, label, buy, trigger, children }: {
+  className: string; label?: string; buy: () => void;
   trigger?: (element: HTMLElement | null) => void; children: ReactNode;
 }) {
-  return href
-    ? <a className={className} aria-label={label} href={href} data-buy="" ref={trigger}>{children}</a>
-    : <button className={className} aria-label={label} data-buy="" onClick={buy} ref={trigger}>{children}</button>;
+  return <button className={className} aria-label={label} data-buy="" onClick={buy} ref={trigger}>{children}</button>;
 }
 
 export function BundleSelector({ product, purchase, onChoose }: Selection & { onChoose: (index: number) => void }) {
@@ -21,20 +19,21 @@ export function BundleSelector({ product, purchase, onChoose }: Selection & { on
   const [expanded, setExpanded] = useState(false);
   return <>
     <div className={styles.selectHead} id="pedido">
-      <h2>{copy.choose}</h2><span>{`${copy.pricesIn} ${currency}`}</span>
+      <h2>{copy.choose}</h2><span>{`${copy.pricesIn} ${currency === "XOF" ? "FCFA" : currency}`}</span>
     </div>
     <div id="packs" role="radiogroup" aria-label={copy.options}>
       {bundles.map((pack, index) => {
         const selected = pack === purchase.pack;
-        return <label className={styles.pack} key={pack.label} hidden={!expanded && index >= 2 && !selected}>
+        return <label className={styles.pack} key={pack.quantity} hidden={!expanded && index >= 2 && !selected}>
           <input type="radio" name="pack" value={index} checked={selected} onChange={() => onChoose(index)} />
-          <span className={styles.mini}>
-            {product.packImage && Array.from({ length: product.packPhoto ? 1 : Math.min(pack.quantity, 3) }, (_, i) =>
+          {product.packImage && <span className={styles.mini}>
+            {Array.from({ length: product.packPhoto ? 1 : Math.min(pack.quantity, 3) }, (_, i) =>
               <img key={i} src={product.packImage} alt="" className={product.packPhoto ? styles.packPhoto : undefined} />)}
-          </span>
+          </span>}
           <span><b>{pack.label}</b>{pack.subtitle && <small>{pack.subtitle}</small>}</span>
-          <span className={styles.amount}>
+          <span className={`${styles.amount} detail-price`}>
             <b>{purchaseSummary(product, pack).price}</b>
+            {pack.previousPrice && <small><s>{pack.previousPrice}</s></small>}
             {pack.shipping === 0 && <small className={styles.free}>{copy.freeShipping}</small>}
           </span>
         </label>;
@@ -53,34 +52,23 @@ export function ShippingSummary({ product, purchase }: Selection) {
   </div>;
 }
 
-export function StickyPurchaseBar({ product, purchase, buy, trigger, publicPurchase }: Selection & {
-  buy: () => void; trigger: RefObject<HTMLElement | null>; publicPurchase?: PublicPurchase;
+export function StickyPurchaseBar({ product, purchase, buy, trigger }: Selection & {
+  buy: () => void; trigger: RefObject<HTMLElement | null>;
 }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!trigger.current || !window.IntersectionObserver) return;
-    const visible = new Set<Element>();
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) visible.add(entry.target);
-        else visible.delete(entry.target);
-      }
-      setHidden(visible.size > 0);
-    }, {
+    const observer = new IntersectionObserver(([entry]) => setHidden(entry.isIntersecting), {
       rootMargin: "0px 0px -65px 0px",
     });
     observer.observe(trigger.current);
-    const order = publicPurchase?.href === "#commande" ? document.getElementById("commande") : undefined;
-    if (order) observer.observe(order);
     return () => observer.disconnect();
-  }, [trigger, publicPurchase?.href]);
+  }, [trigger]);
   return <aside id="sticky" className={styles.mobile} hidden={hidden}>
-    <div><small>{publicPurchase ? publicPurchase.perUnit : product.copy.totalWithShipping}</small>
-      <strong className={publicPurchase ? styles.stickyPrice : undefined} data-total="">
-        {publicPurchase ? purchase.price : purchase.total}
-      </strong>
+    <div><small>{product.copy.totalWithShipping}</small>
+      <strong data-total="">{purchase.total}</strong>
     </div>
-    <PurchaseAction className={styles.buy} href={publicPurchase?.href} buy={buy} label={publicPurchase ? product.copy.review : undefined}>
+    <PurchaseAction className={styles.buy} buy={buy}>
       <Icon name="bag" />{product.copy.buy}
     </PurchaseAction>
   </aside>;
@@ -88,7 +76,7 @@ export function StickyPurchaseBar({ product, purchase, buy, trigger, publicPurch
 
 function BundleOrderForm({ product, purchase, checkout }: Selection & { checkout: BundleCheckout }) {
   const [state, action, pending] = useActionState(checkout.submitAction, {});
-  const [contact, setContact] = useState({ name: "", phone: "", city: "" });
+  const [contact, setContact] = useState({ name: "", phone: "", city: "", address: "" });
   const [consent, setConsent] = useState(false);
   const campaign = Object.entries(checkout.attribution);
   const country = product.country.code;
@@ -99,19 +87,23 @@ function BundleOrderForm({ product, purchase, checkout }: Selection & { checkout
       {" · "}<a href={`/${country}/terms`} target="_blank" rel="noopener">{checkout.links.terms}</a>
     </p>
     <form id="form" action={action}>
-      <input type="hidden" name="bundleQuantity" value={purchase.pack.quantity} />
+      <input type="hidden" name={checkout.quantityField} value={purchase.pack.quantity} />
       <label>{checkout.fields.name}
         <input name="name" required minLength={2} maxLength={100} autoComplete="name"
           value={contact.name} onChange={event => setContact({ ...contact, name: event.target.value })} />
       </label>
       <label>{checkout.fields.phone}
-        <input name="phone" type="tel" required minLength={8} maxLength={20} autoComplete="tel"
+        <input name="phone" type="tel" required maxLength={20} autoComplete="tel"
           value={contact.phone} onChange={event => setContact({ ...contact, phone: event.target.value })} />
       </label>
       <label>{checkout.fields.city}
         <input name="city" required minLength={2} maxLength={100} autoComplete="address-level2"
           value={contact.city} onChange={event => setContact({ ...contact, city: event.target.value })} />
       </label>
+      {checkout.fields.address && <label>{checkout.fields.address}
+        <input name="address" required maxLength={250} autoComplete="street-address"
+          value={contact.address} onChange={event => setContact({ ...contact, address: event.target.value })} />
+      </label>}
       {campaign.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
       {campaign.length > 0 && <label className={styles.consent}>
         <input type="checkbox" name="attributionConsent" checked={consent} onChange={event => setConsent(event.target.checked)} />
@@ -146,6 +138,7 @@ export function CheckoutModal({ product, purchase, dialog, checkout }: Selection
     document.querySelector<HTMLInputElement>("#packs input:checked")?.focus({ preventScroll: true });
   }
 
+  const photo = product.shots.find(shot => shot.kind !== "VIDEO");
   const result = copy.result.replace("{units}", purchase.pack.units).replace("{name}", productName(product))
     .replace("{total}", purchase.total).replace("{currency}", product.currency);
   return <dialog id="checkout" aria-labelledby="dialog-title" ref={dialog}
@@ -157,7 +150,7 @@ export function CheckoutModal({ product, purchase, dialog, checkout }: Selection
     <h2 id="dialog-title">{done ? copy.complete : copy.order}</h2>
     <div id="review" hidden={done}>
       <div className={styles.line}>
-        {product.shots[0] && <img src={product.shots[0].src} alt="" />}
+        {photo && <img src={photo.src} alt="" />}
         <div>
           <strong id="orderName">{productName(product)}</strong>
           <p id="count">{purchase.pack.contents}</p>

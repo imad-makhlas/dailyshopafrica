@@ -1,8 +1,7 @@
 /* DailyShop V2. Keep browser defaults used by the reference despite Tailwind preflight. */
 .landing h2 { font-weight: bold; }
 .landing img { max-width: none; }
-.landing dialog { margin: auto; background: white; }
-.landing :global(#form) input { background-color: white; }
+.landing dialog { margin: auto; background: var(--paper); }
 .landing button:focus:not(:focus-visible) { outline: none; }
 
 
@@ -32,7 +31,7 @@
 .landing h1, .landing h2, .landing h3, .landing p, .landing ol { margin: 0; }
 .landing a { text-decoration: none; color: inherit; }
 .landing button, .landing input { font: inherit; color: inherit; }
-.landing button:not(:where(:global(.order-form) *)) { border: none; background: transparent; cursor: pointer; padding: 0; }
+.landing button { border: none; background: transparent; cursor: pointer; padding: 0; }
 .landing img { display: block; width: 100%; object-fit: cover; }
 .landing svg {
   width: 1.4rem;
@@ -90,8 +89,8 @@
 }
 
 .landing .banner {
-  background: var(--forest);
-  color: white;
+  background: var(--banner, var(--forest));
+  color: var(--bannerText, white);
   font-size: .86rem;
   letter-spacing: .025em;
   gap: 10px;
@@ -139,7 +138,7 @@
 .landing .emptyPhoto { display: grid; place-items: center; background: var(--tint); }
 .landing .emptyPhoto > svg { width: 44px; height: 44px; opacity: .4; }
 .landing .galleryExtras { position: absolute; top: 14px; right: 14px; z-index: 2; }
-.landing .galleryExtras button { position: static; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper); }
+.landing .galleryExtras button { position: static; color: #172f29; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fffefaed; }
 .landing :global(#thumbs) button:has(> svg) { display: grid; place-items: center; }
 .landing .photo img { cursor: zoom-in; }
 .landing .cutout { padding: 12%; object-fit: contain; background: var(--tint); }
@@ -147,6 +146,7 @@
   position: absolute;
   z-index: 1;
   background: #fffefaed;
+  color: #172f29;
   border: 1px solid #ffffff90;
   border-radius: 50%;
   box-shadow: 0 2px 10px #3317180a;
@@ -252,7 +252,7 @@
 .landing .mini img:nth-child(2) { z-index: 1; }
 .landing .pack b { display: block; font-size: 1.06rem; letter-spacing: -.025em; }
 .landing .pack small { display: block; margin-top: 2px; }
-.landing .pack .amount { margin-left: auto; text-align: right; white-space: nowrap; }
+.landing .pack .amount { display: block; margin-left: auto; text-align: right; white-space: nowrap; }
 .landing .pack .gift { color: var(--accent); font-weight: 700; }
 .landing .amount .free {
   color: var(--forest);
@@ -287,12 +287,26 @@
 .landing .unavailable a { color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .landing .storeSection > section { margin-bottom: clamp(36px, 6vw, 72px); }
 .landing .storeSection h2 { font-family: var(--display); font-size: clamp(1.6rem, 3.5vw, 2.5rem); color: var(--forest); margin-bottom: 12px; }
-.landing .storeSection :global(#commande) { max-width: 670px; margin-inline: auto; scroll-margin-block-start: 18px; }
 .landing .storeSection :global(.card-grid) { margin-top: 18px; }
 .landing .storeSection :global(.card-grid img) { max-width: 100%; }
 .landing .storeSection a:hover { text-decoration: underline; }
 .landing .textOnly { grid-template-columns: 1fr; }
 .landing .benefits { flex-wrap: wrap; }
+.landing .benefits[role=list] { row-gap: 12px; }
+.landing .benefits[role=list] > span { flex: 1 1 125px; }
+.landing .benefits[role=list] svg { flex-shrink: 0; }
+.landing .summary, .landing .gallery { min-width: 0; overflow-wrap: anywhere; }
+.landing .summary > p + .selectHead { margin-top: 24px; }
+.landing .banner { height: auto; min-height: 36px; text-align: center; padding: 4px 12px; }
+.landing .buy { flex-wrap: wrap; padding: 8px 12px; }
+.landing .bill p { gap: 12px; }
+.landing .bill b { text-align: right; }
+.landing .pack .amount s { text-decoration: line-through; }
+.landing .pack .amount { max-width: 55%; white-space: normal; }
+.landing .call { text-align: center; }
+.landing .buy .sep { flex-shrink: 0; }
+.landing .selectHead { flex-wrap: wrap; }
+.landing :global(#form) input { background: var(--paper); }
 .landing .benefits .benefitText { display: block; }
 .landing .benefitText small { display: block; color: var(--muted); }
 .landing .sep { background: #fffa; width: 4px; height: 4px; border-radius: 50%; }
@@ -300,6 +314,10 @@
 .landing .call svg { width: 16px; }
 
 .landing .tint { background: var(--tint); }
+.landing .tint { color: var(--surfaceText, var(--ink)); }
+.landing .tint .eyebrow, .landing .tint .story h2 { color: var(--surfaceHeading, var(--forest)); }
+.landing .tint .story em { color: var(--surfaceHeading, var(--accent)); }
+.landing .tint .story p { color: var(--surfaceText, var(--muted)); }
 .landing .editorial { padding-block: 72px; grid-template-columns: 1fr 1fr; }
 .landing .editorial img { aspect-ratio: 1.12; border-radius: 20px; }
 .landing .story { max-width: 490px; width: 100%; margin: auto; }
@@ -401,7 +419,7 @@
   padding-top: 14px;
   font-size: 1.15rem;
 }
-.landing .info { font-size: .88rem; padding: 12px; background: var(--tint); border-radius: 10px; }
+.landing .info { color: var(--surfaceText, var(--muted)); font-size: .88rem; padding: 12px; background: var(--tint); border-radius: 10px; }
 .landing .info a { text-decoration: underline; text-underline-offset: 2px; }
 .landing .error { margin: 0 0 12px; color: var(--accent); font-weight: 700; }
 .landing :global(#form) .consent { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
@@ -438,7 +456,7 @@
 @media (max-width:850px) {
   .landing .wrap { width: min(calc(100% - 40px),590px); }
   .landing .mobile:not([hidden]) { display: flex !important; align-items: center; justify-content: center; }
-  .landing .banner { height: 32px; font-size: .8rem; }
+  .landing .banner { min-height: 32px; font-size: .8rem; }
   .landing .bar { height: 60px; }
   .landing .logo { font-size: 1.75rem; }
   .landing :global(#hamburger) { margin-left: -10px; }
@@ -474,6 +492,7 @@
   .landing h1 { font-size: clamp(2rem,9.95vw,3.3rem); margin: 7px 0 10px; }
   .landing :global(#description), .landing .story p, .landing .faq p { font-size: 1rem; line-height: 1.5; }
   .landing .benefits { margin: 17px 0 20px; padding-bottom: 19px; gap: 0; justify-content: space-between; }
+  .landing .benefits[role=list] { column-gap: 10px; }
   .landing .benefits svg { width: 21px; height: 21px; }
   .landing .selectHead h2 { font-size: 1.05rem; }
   .landing .selectHead span { font-size: .78rem; }
@@ -509,11 +528,10 @@
     padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
     gap: 20px;
   }
-  .landing :global(#sticky)>div { min-width: 104px; line-height: 1.25; }
+  .landing :global(#sticky)>div { flex-shrink: 0; min-width: 104px; line-height: 1.25; }
   .landing :global(#sticky) small { font-size: .8rem; color: var(--muted); }
   .landing :global(#sticky) strong { font-size: 1.23rem; display: block; letter-spacing: -.04em; }
-  .landing :global(#sticky) .stickyPrice { white-space: nowrap; font-size: clamp(1rem, 4.5vw, 1.23rem); }
-  .landing :global(#sticky) .buy { max-width: 335px; min-height: 48px; }
+  .landing :global(#sticky) .buy { max-width: 335px; min-width: 0; overflow-wrap: anywhere; min-height: 48px; }
   .landing { scroll-padding-bottom: 90px; }
   :global(html):has(.landing) { scroll-padding-bottom: 95px; }
   .landing :global(#checkout) {
@@ -532,6 +550,9 @@
 @media (max-width:380px) {
   .landing .wrap { width: calc(100% - 30px); }
   .landing .benefits span { flex-direction: column; }
+  .landing .benefits[role=list] > span { align-items: flex-start; flex-direction: row; flex-basis: 100%; }
+  .landing :global(#sticky) .buy { padding: 6px; font-size: .9rem; }
+  .landing :global(#sticky) strong { font-size: 1.05rem; }
   .landing .pack { gap: 8px; padding: 10px; }
   .landing .mini { display: none; }
   .landing .buy { font-size: .96rem; gap: 8px; }
