@@ -1,5 +1,31 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "DailyShop DM";
+  src: url("/landing/dailyshop-v2/DMSans_400Regular.ttf");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DailyShop DM";
+  src: url("/landing/dailyshop-v2/DMSans_700Bold.ttf");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DailyShop Fraunces";
+  src: url("/landing/dailyshop-v2/Fraunces_400Regular.ttf");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DailyShop Fraunces";
+  src: url("/landing/dailyshop-v2/Fraunces_400Regular_Italic.ttf");
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   --ink: #111111;
   --muted: #5d5c58;

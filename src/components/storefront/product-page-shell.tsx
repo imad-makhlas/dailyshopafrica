@@ -5,6 +5,6 @@ export function ProductPageShell({ children, market }: { children: React.ReactNo
   return <>
     <ProductPageHeader market={market} />
     <main id="contenu">{children}</main>
-    <ProductPageFooter />
+    <ProductPageFooter market={market} />
   </>;
 }

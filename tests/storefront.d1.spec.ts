@@ -71,10 +71,11 @@ test("market languages follow the visitor across the storefront and respect an e
     await expect(page.getByRole("heading", { name: "Mis favoritos", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
     const footer = page.getByRole("contentinfo");
-    const service = footer.getByRole("navigation", { name: "Atención al cliente", exact: true });
-    await expect(service.getByRole("link")).toHaveCount(2);
-    await expect(service.getByRole("link", { name: "Ayuda y envíos" })).toHaveAttribute("href", "/help");
-    await expect(service.getByRole("link", { name: "Contacto" })).toHaveAttribute("href", "/info/contact");
+    await footer.getByRole("button", { name: "Ayuda y contacto", exact: true }).click();
+    const service = page.getByRole("dialog", { name: "Atención al cliente", exact: true });
+    await expect(service.getByRole("link", { name: "Centro de ayuda" })).toHaveAttribute("href", "/help");
+    await expect(service.getByRole("link", { name: "Contáctanos" })).toHaveAttribute("href", "/info/contact");
+    await page.keyboard.press("Escape");
     const information = footer.getByRole("navigation", { name: "Información", exact: true });
     await expect(information.getByRole("link")).toHaveCount(2);
     await expect(information.getByRole("link", { name: "Privacidad" })).toHaveAttribute("href", "/info/privacy");

@@ -155,10 +155,12 @@ export function ProductFAQ({ faq }: { faq: NonNullable<LandingProduct["faq"]> })
   </section>;
 }
 
-export function LandingFooter({ product, homeHref, links, helpHref }: ProductProps & {
-  homeHref: string; links?: FooterLinks; helpHref: string;
+export function LandingFooter({ product, homeHref, links, helpHref, mobileOnly }: ProductProps & {
+  homeHref: string; links?: FooterLinks; helpHref: string; mobileOnly?: boolean;
 }) {
-  if (links) return <footer className={styles.publicFooter}><div className={`${styles.wrap} ${styles.footerRow}`}>
+  const visibility = mobileOnly ? styles.mobileFooter : undefined;
+  if (links) return <footer className={visibility ? `${styles.publicFooter} ${visibility}` : styles.publicFooter}>
+    <div className={`${styles.wrap} ${styles.footerRow}`}>
     <div className={styles.footerBrand}>
       <Logo href={homeHref} />
       {product.copy.footer.map(text => <p key={text}>{text}</p>)}
@@ -170,16 +172,16 @@ export function LandingFooter({ product, homeHref, links, helpHref }: ProductPro
     </div>
   </div></footer>;
 
-  return <footer><div className={styles.wrap}>
+  return <footer className={visibility}><div className={styles.wrap}>
     <Logo href={homeHref} />
     {product.copy.footer.map(text => <p key={text}>{text}</p>)}
   </div></footer>;
 }
 
 export function MasterLanding({
-  product, homeHref = "/", marketLocale, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent, recommendations,
+  product, homeHref = "/", marketLocale, publicPurchase, bundleCheckout, galleryExtras, order, supportingContent, recommendations, desktopFooter,
 }: ProductProps & {
-  homeHref?: string; marketLocale?: string; recommendations?: ReactNode;
+  homeHref?: string; marketLocale?: string; recommendations?: ReactNode; desktopFooter?: ReactNode;
   publicPurchase?: PublicPurchase; bundleCheckout?: BundleCheckout; galleryExtras?: ReactNode; order?: ReactNode; supportingContent?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(0);
@@ -205,7 +207,7 @@ export function MasterLanding({
   const palette = automatic && photoColor ? landingPalette(automatic.category, photoColor, automatic.overrides) : product.theme;
   const theme = Object.fromEntries(Object.entries({ ...palette, flag: product.country.flag })
     .map(([key, value]) => [`--${key}`, value])) as CSSProperties;
-  return <div id="inicio" lang={language} className={styles.landing} style={theme}>
+  return <><div id="inicio" lang={language} className={styles.landing} style={theme}>
     <StorefrontDocumentLanguage language={language}
       marketCode={marketLocale ? product.country.code : undefined} marketLocale={marketLocale} />
     <LandingIcons />
@@ -226,10 +228,10 @@ export function MasterLanding({
         {recommendations}
       </div>}
     </main>
-    <LandingFooter product={product} homeHref={homeHref} links={product.footerLinks ?? publicPurchase}
+    <LandingFooter product={product} homeHref={homeHref} links={product.footerLinks ?? publicPurchase} mobileOnly={!!desktopFooter}
       helpHref={supportingContent ? "#product-help" : "/help"} />
     {(!publicPurchase || publicPurchase.href) &&
       <StickyPurchaseBar product={product} purchase={purchase} buy={buy} trigger={trigger} publicPurchase={publicPurchase} />}
     {!publicPurchase && <CheckoutModal product={product} purchase={purchase} dialog={dialog} checkout={bundleCheckout} />}
-  </div>;
+  </div>{desktopFooter && <div className={styles.desktopFooter}>{desktopFooter}</div>}</>;
 }

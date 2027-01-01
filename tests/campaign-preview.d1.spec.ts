@@ -89,8 +89,8 @@ test("an admin can preview V2 privately and publish it on the product route", as
       await expect(storefront.locator("#checkout, #packs, #shipping, #producto [data-buy]")).toHaveCount(0);
       await expect(storefront.getByText("Client de démonstration")).toHaveCount(0);
       await expect(storefront.locator("#producto a[href='#product-help']")).toBeVisible();
-      const footer = storefront.locator("footer");
-      await expect(footer).toHaveCSS("background-color", "rgb(245, 247, 243)");
+      const footer = storefront.getByRole("contentinfo");
+      await expect(footer).toHaveCSS("background-color", "rgb(248, 249, 246)");
       await expect(footer.locator("a[href='/info/privacy']")).toBeVisible();
       await expect(footer.locator("a[href='/info/terms']")).toBeVisible();
 

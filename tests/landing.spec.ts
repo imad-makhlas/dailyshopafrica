@@ -15,8 +15,8 @@ test.describe("DailyShop campaign preview", () => {
     await expect(page.locator("#inicio")).toHaveAttribute("lang", "es-CO");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Glowy Care Serum");
     await expect(page.locator("header")).toHaveCount(1);
-    await expect(page.locator("footer")).toHaveCount(1);
-    await expect(page.locator("footer")).toContainText("Todos los derechos reservados.");
+    await expect(page.getByRole("contentinfo")).toHaveCount(1);
+    await expect(page.getByRole("contentinfo")).toContainText("Todos los derechos reservados.");
   });
 
   test("calculates every bundle once, preserves selection and only simulates checkout", async ({ page }) => {
@@ -145,13 +145,13 @@ test.describe("DailyShop campaign preview", () => {
     await expect(page.locator("#checkout")).toBeVisible();
     await page.locator("#checkout > [data-close]").click();
     await expect(page.locator("#checkout")).not.toBeVisible();
-    await page.locator("footer").getByRole("link", { name: "Privacidad", exact: true }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacidad", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacidad");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "es-CO");
-    await page.locator("footer").getByRole("link", { name: "DailyShop." }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "DailyShop Africa, inicio" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
   });

@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { MasterLanding } from "@/components/landing/master-landing";
 import { productName } from "@/components/landing/types";
+import { DesktopStoreFooter } from "@/components/storefront/chrome";
 import { ProductPresentation } from "@/components/storefront/product-presentation";
 import { getBundleLanding, getLandingProduct } from "@/data/landing-products";
 import { getCampaign, getListing, getPublishedCampaignSlug, requireMarket } from "@/data/storefront";
 import { readAttribution } from "@/domain/order";
 import { noIndex, publicMetadata } from "@/domain/seo";
+import { languageFromLocale, storefrontCopy } from "@/domain/storefront-copy";
 import { checkoutPreviewEnabled } from "@/integrations/checkout-mode";
 
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#143f34" };
@@ -53,7 +55,9 @@ export default async function Landing({ params, searchParams }: PageProps<"/[cou
   const { country, slug } = await params;
   const result = await resolveLanding(country, slug);
   if (result.kind === "preview") {
-    return <MasterLanding key={result.preview.id} product={result.preview} marketLocale={result.preview.locale} />;
+    const copy = storefrontCopy[languageFromLocale(result.preview.locale) ?? "fr"];
+    return <MasterLanding key={result.preview.id} product={result.preview} marketLocale={result.preview.locale}
+      desktopFooter={<DesktopStoreFooter copy={copy} />} />;
   }
   const [market, query] = await Promise.all([requireMarket(country), searchParams]);
   const attribution = readAttribution(key => query[key]);

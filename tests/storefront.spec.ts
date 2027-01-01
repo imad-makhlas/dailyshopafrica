@@ -1,4 +1,31 @@
 import { expect, test } from "@playwright/test";
+
+test("desktop footer works across the storefront and its legal pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1346, height: 900 });
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  const privacy = footer.getByRole("link", { name: "Confidentialité" });
+  const terms = footer.getByRole("link", { name: "Conditions générales" });
+
+  await privacy.click();
+  await expect(page).toHaveURL("/info/privacy");
+  await expect(footer).toHaveCount(1);
+  await terms.click();
+  await expect(page).toHaveURL("/info/terms");
+
+  for (const url of ["/products", "/favorites", "/help", "/ci/products/enceinte-pocket", "/ci/landing/casque-studio"]) {
+    await page.goto(url);
+    await expect(footer).toHaveCount(1);
+    await expect(privacy).toHaveAttribute("href", "/info/privacy");
+    await expect(terms).toHaveAttribute("href", "/info/terms");
+    await footer.getByRole("button", { name: "Livraison locale" }).click();
+    await expect(page.getByRole("dialog", { name: "Service client" }).locator("details[open] summary"))
+      .toHaveText("Où ma commande peut-elle être livrée ?");
+    await page.keyboard.press("Escape");
+  }
+  await terms.click();
+  await expect(page).toHaveURL("/info/terms");
+});
 import { extractProductColor, productPalette } from "../src/domain/product-theme";
 
 test("homepage, market selector and accent-insensitive search", async ({ page, request }) => {

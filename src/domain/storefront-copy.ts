@@ -28,6 +28,13 @@ const fr = {
   spotlight: { title: "À la une", discover: "Découvrir le produit", pause: "Mettre en pause", play: "Lancer le défilement" },
   pricing: { current: "Prix actuel", previous: "Ancien prix" },
   homeSections: {
+    collection: "Découvrir la collection", pay: "Paiement", perfume: "Parfums", care: "Beauté & soin",
+    support: {
+      contact: "Nous contacter", help: "Centre d’aide",
+      delivery: { question: "Où ma commande peut-elle être livrée ?", answer: "Sélectionnez votre pays dans le menu en haut de page. Les articles disponibles et leur devise s’affichent pour ce pays. Vérifiez la zone desservie, les délais et les frais sur la page de l’offre." },
+      payment: { question: "Comment payer ma commande ?", answer: "Les moyens de paiement dépendent de l’offre et du partenaire. Lorsque le paiement à la livraison est proposé, vous réglez votre commande à la réception." },
+      find: { question: "Comment retrouver un article ?", answer: "Recherchez son nom ou parcourez le catalogue. Vous pouvez aussi retrouver vos articles enregistrés dans l’onglet Favoris." },
+    },
     categories: "Nos univers", explore: "Tout explorer", empty: "La sélection sera publiée ici.",
     popular: "Produits populaires", seeProducts: "Voir les produits", services: "Services de la boutique",
     localDelivery: "Livraison locale", deliveryTerms: "Conditions de livraison", payment: "Modes de paiement",
@@ -108,6 +115,13 @@ const en: typeof fr = {
   spotlight: { title: "In the spotlight", discover: "Discover the product", pause: "Pause slideshow", play: "Play slideshow" },
   pricing: { current: "Current price", previous: "Previous price" },
   homeSections: {
+    collection: "Explore the collection", pay: "Payment", perfume: "Fragrances", care: "Beauty & care",
+    support: {
+      contact: "Contact us", help: "Help center",
+      delivery: { question: "Where can my order be delivered?", answer: "Select your country in the menu at the top of the page to see available products and their currency. Check the offer page for delivery areas, times and fees." },
+      payment: { question: "How do I pay for my order?", answer: "Payment methods depend on the offer and the partner. If cash on delivery is available, you pay when your order arrives." },
+      find: { question: "How do I find a product?", answer: "Search by name or browse the catalog. You can also find saved items under Favorites." },
+    },
     categories: "Shop by category", explore: "Explore all", empty: "The selection will appear here.",
     popular: "Popular products", seeProducts: "View products", services: "Store services",
     localDelivery: "Local delivery", deliveryTerms: "Delivery terms", payment: "Payment methods",
@@ -188,6 +202,13 @@ const es: typeof fr = {
   spotlight: { title: "Destacados", discover: "Ver el producto", pause: "Pausar el carrusel", play: "Reproducir el carrusel" },
   pricing: { current: "Precio actual", previous: "Precio anterior" },
   homeSections: {
+    collection: "Descubrir la colección", pay: "Pago", perfume: "Perfumes", care: "Belleza y cuidado",
+    support: {
+      contact: "Contáctanos", help: "Centro de ayuda",
+      delivery: { question: "¿Dónde pueden entregar mi pedido?", answer: "Selecciona tu país en el menú superior para ver los productos disponibles y su moneda. Consulta en la página de la oferta las zonas de cobertura, los plazos y el costo de envío." },
+      payment: { question: "¿Cómo pago mi pedido?", answer: "Los medios de pago dependen de la oferta y del proveedor. Si está disponible el pago contra entrega, pagas al recibir tu pedido." },
+      find: { question: "¿Cómo encuentro un producto?", answer: "Busca por nombre o explora el catálogo. También puedes encontrar los productos guardados en Favoritos." },
+    },
     categories: "Compra por categoría", explore: "Ver todas", empty: "La selección aparecerá aquí.",
     popular: "Productos populares", seeProducts: "Ver productos", services: "Servicios de la tienda",
     localDelivery: "Envío local", deliveryTerms: "Condiciones de envío", payment: "Medios de pago",

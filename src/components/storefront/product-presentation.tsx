@@ -17,6 +17,7 @@ import { checkoutMode } from "@/integrations/checkout-mode";
 import { languageFromLocale, storefrontCopy } from "@/domain/storefront-copy";
 import { submitOrder } from "./order-actions";
 import { FavoriteButton } from "./mobile-favorites";
+import { DesktopStoreFooter } from "./chrome";
 import { getSupportCopy } from "./store-info";
 
 export async function ProductPresentation({ listing, market, campaign, path, attribution, design }: {
@@ -28,6 +29,7 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   ]);
   const language = languageFromLocale(design?.locale) ?? await getStorefrontLanguage();
   const t = storefrontCopy[language];
+  const desktopFooter = <DesktopStoreFooter copy={t} country={market.code} />;
   const base = `/${market.code}`;
   const homeHref = marketHomePath(market.code);
   const recommendations = suggestions.length > 0 && <section aria-labelledby="product-suggestions">
@@ -40,7 +42,8 @@ export async function ProductPresentation({ listing, market, campaign, path, att
     </div>
   </section>;
   if (design && mode === "simulation") {
-    return <MasterLanding key={path} product={design} homeHref={homeHref} marketLocale={market.locale} recommendations={recommendations} />;
+    return <MasterLanding key={path} product={design} homeHref={homeHref} marketLocale={market.locale}
+      desktopFooter={desktopFooter} recommendations={recommendations} />;
   }
   const landing = design ? {
     ...design,
@@ -66,7 +69,8 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   if (design && mode === "adcombo") {
     return <>
       {structuredData}
-      <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale} recommendations={recommendations} bundleCheckout={{
+      <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale}
+        desktopFooter={desktopFooter} recommendations={recommendations} bundleCheckout={{
         submitAction: submitOrder.bind(null, market.code, product.slug, randomUUID(), mode, price, path),
         attribution,
         consent: t.order.deliveryConsent,
@@ -80,7 +84,8 @@ export async function ProductPresentation({ listing, market, campaign, path, att
   const support = await getSupportCopy();
   return <>
     {structuredData}
-    <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale} recommendations={recommendations} publicPurchase={{
+    <MasterLanding key={path} product={landing} homeHref={homeHref} marketLocale={market.locale}
+      desktopFooter={desktopFooter} recommendations={recommendations} publicPurchase={{
       href: mode ? "#commande" : undefined,
       unavailable: t.order.notOrderable,
       perUnit: t.product.perUnit,

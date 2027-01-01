@@ -1,0 +1,134 @@
+.footer, .flower, .supportDialog { display: none; }
+
+@media (min-width: 721px) {
+  .mobileFooter { display: none; }
+  .footer {
+    --ink: #161e1a;
+    --green: #0d4939;
+    --muted: #626b65;
+    --line: #e4e7e3;
+    --title: "DailyShop Fraunces", Georgia, serif;
+    display: block;
+    border-top: 1px solid var(--line);
+    background: #f8f9f6;
+    color: var(--ink);
+    font: 400 16px/1.45 "DailyShop DM", Arial, sans-serif;
+  }
+  .shell {
+    width: min(90%, 1640px);
+    margin-inline: auto;
+    padding-block: 36px 24px;
+  }
+  .footerTop, .footerBottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px 24px;
+  }
+  .footerBottom {
+    margin-top: 36px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .footerBottom small { font-size: inherit; }
+  .legalLinks { display: flex; flex-wrap: wrap; column-gap: 22px; }
+  .legalLinks a { display: inline-flex; align-items: center; min-height: 36px; }
+  .legalLinks a:hover, .legalLinks a:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+  .footer :global(.wordmark) {
+    display: inline-flex;
+    align-items: center;
+    gap: .3em;
+    font-size: clamp(23px, 1.99vw, 33px);
+    letter-spacing: -1.65px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .footer :global(.wordmark-africa) {
+    color: var(--green);
+    font: italic 400 1.03em/1 var(--title);
+    letter-spacing: -.077em;
+  }
+  .footer .flower { display: inline-block; width: 1.19em; height: 1.19em; fill: var(--green); }
+  .services {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 2.7vw, 36px);
+    font-size: 14px;
+  }
+  .services button { display: flex; align-items: center; gap: 11px; }
+  .services button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .services svg { flex: none; height: 22px; width: 22px; stroke-width: 1.65; }
+  .supportDialog[open] {
+    display: block;
+    width: min(580px, calc(100vw - 48px));
+    max-height: calc(100dvh - 48px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    color: var(--ink);
+    background: #fff;
+    box-shadow: 0 22px 70px #10281b26;
+    overscroll-behavior: contain;
+  }
+  .supportDialog::backdrop { background: #102a1f66; backdrop-filter: blur(5px); }
+  :global(html):has(.supportDialog[open]) { overflow: hidden; }
+  .supportPanel { position: relative; padding: 40px; }
+  .supportPanel h2 {
+    margin: 3px 48px 24px 0;
+    font: 400 36px/1.15 var(--title);
+    letter-spacing: -.045em;
+  }
+  .closeSupport {
+    position: absolute;
+    top: 19px;
+    right: 18px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #f5f6f4;
+  }
+  .closeSupport:hover { background: #e9eee9; }
+  .supportPanel button:focus-visible, .supportPanel a:focus-visible, .supportPanel summary:focus-visible {
+    outline: 2px solid #98845a;
+    outline-offset: 2px;
+  }
+  .supportPanel details { border-top: 1px solid var(--line); }
+  .supportPanel summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 63px;
+    padding-block: 10px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+  }
+  .supportPanel summary::-webkit-details-marker { display: none; }
+  .supportPanel summary svg { flex: none; }
+  .supportPanel details[open] summary { color: var(--green); }
+  .supportPanel details[open] summary svg { transform: rotate(45deg); }
+  .supportDialog .supportPanel details p { margin: 0 0 22px; font-size: 16px; line-height: 1.6; color: var(--muted); }
+  .supportLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin-top: 15px; font-size: 14px; }
+  .supportLinks a:first-child {
+    border-radius: 999px;
+    padding: 14px 26px;
+    background: var(--green);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .supportLinks a:first-child:hover { background: #165f4e; }
+  .supportLinks a:last-child { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .services { gap: 14px; font-size: 13px; }
+  .services button { gap: 6px; }
+  .services svg { width: 18px; height: 18px; }
+}

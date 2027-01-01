@@ -6,32 +6,6 @@
 .landing button:focus:not(:focus-visible) { outline: none; }
 
 
-@font-face {
-  font-family: "DailyShop DM";
-  src: url("/landing/dailyshop-v2/DMSans_400Regular.ttf");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "DailyShop DM";
-  src: url("/landing/dailyshop-v2/DMSans_700Bold.ttf");
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "DailyShop Fraunces";
-  src: url("/landing/dailyshop-v2/Fraunces_400Regular.ttf");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "DailyShop Fraunces";
-  src: url("/landing/dailyshop-v2/Fraunces_400Regular_Italic.ttf");
-  font-style: italic;
-  font-display: swap;
-}
-
 .landing {
   --forest: #103f34;
   --ink: #172f29;
@@ -379,6 +353,15 @@
 .landing footer .logo { color: white; }
 .landing footer p { font-size: .86rem; color: #e5efeb; margin-top: 16px; }
 .landing .publicFooter { background: #f5f7f3; border-top: 1px solid #e1e7de; color: #172f29; padding: 24px 0; }
+@media (min-width: 721px) {
+  .landing .mobileFooter { display: none; }
+}
+@media (min-width: 721px) and (max-width: 850px) {
+  .landing:has(:global(#sticky)) + .desktopFooter {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+    background: #f8f9f6;
+  }
+}
 .landing .footerRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
 .landing .publicFooter .logo { color: #172f29; font-size: 1.25rem; }
 .landing .publicFooter .logo span { color: #4a6b5b; }
